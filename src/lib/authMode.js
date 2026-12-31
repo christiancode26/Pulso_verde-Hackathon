@@ -23,8 +23,7 @@ export function resolveAuthMode(url = '', key = '') {
 
 export const DEMO_USER = Object.freeze({ id: 'pulso-verde-demo' })
 export const DEMO_SESSION_KEY = 'pulso_verde_demo_session_v2'
-export const DEMO_PROFILE_KEY = 'pulso_verde_demo_profile_v2'
-export const DEMO_MISSIONS_KEY = 'pulso_verde_demo_missions_v2'
+export const DEMO_PROGRESS_KEY = 'pulso_verde_demo_progress_v3'
 
 // Remover apenas as chaves legadas deste aplicativo, incluindo cadastros
 // que armazenavam senhas em texto simples. Não afetar a sessão do SDK.

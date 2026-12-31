@@ -10,7 +10,7 @@ export const MONTH_COLORS = {
     short: 'JAN',
     hex: '#E5E7EB',
     borderColor: '#9CA3AF',
-    textColor: '#1F2933',
+    textColor: '#000000',
     campaign: 'Saúde mental',
     eixo: 'A',
   },
@@ -30,7 +30,7 @@ export const MONTH_COLORS = {
     short: 'MAR',
     hex: '#2B7DE9',
     borderColor: '#1D63BE',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Dia Mundial da Água (22/03)',
     eixo: 'C',
   },
@@ -40,7 +40,7 @@ export const MONTH_COLORS = {
     short: 'ABR',
     hex: '#5BC0EB',
     borderColor: '#39A7D6',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Conscientização do autismo',
     eixo: 'B',
   },
@@ -50,7 +50,7 @@ export const MONTH_COLORS = {
     short: 'MAI',
     hex: '#F4C430',
     borderColor: '#D4A41B',
-    textColor: '#1F2933',
+    textColor: '#000000',
     campaign: 'Maio Amarelo (trânsito)',
     eixo: 'B',
   },
@@ -60,7 +60,7 @@ export const MONTH_COLORS = {
     short: 'JUN',
     hex: '#2E9E5B',
     borderColor: '#237B47',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Dia do Meio Ambiente (05/06)',
     eixo: 'D',
   },
@@ -70,7 +70,7 @@ export const MONTH_COLORS = {
     short: 'JUL',
     hex: '#F2A900',
     borderColor: '#C68A00',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Hepatites virais',
     eixo: 'A/B',
   },
@@ -80,7 +80,7 @@ export const MONTH_COLORS = {
     short: 'AGO',
     hex: '#D4AF37',
     borderColor: '#B08D23',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Aleitamento materno',
     eixo: 'C',
   },
@@ -90,7 +90,7 @@ export const MONTH_COLORS = {
     short: 'SET',
     hex: '#4CAF50',
     borderColor: '#3B8B3E',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Dia da Árvore (21/09) e inclusão',
     eixo: 'D/B',
   },
@@ -100,7 +100,7 @@ export const MONTH_COLORS = {
     short: 'OUT',
     hex: '#EC6FA3',
     borderColor: '#D04D85',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Prevenção do câncer de mama',
     eixo: 'A',
   },
@@ -120,7 +120,7 @@ export const MONTH_COLORS = {
     short: 'DEZ',
     hex: '#F28C28',
     borderColor: '#C76E1A',
-    textColor: '#FFFFFF',
+    textColor: '#000000',
     campaign: 'Prevenção do câncer de pele',
     eixo: 'A',
   },
@@ -128,10 +128,10 @@ export const MONTH_COLORS = {
 
 /**
  * Retorna as informações de cor e tema para o mês solicitado (1 a 12).
- * Por padrão, usa o mês atual do sistema.
+ * O chamador informa o mês da campanha (fuso de São Paulo).
  */
-export function getMonthTheme(monthNumber = new Date().getMonth() + 1) {
-  return MONTH_COLORS[monthNumber] || MONTH_COLORS[10] // Outubro padrão como no Figma
+export function getMonthTheme(monthNumber) {
+  return MONTH_COLORS[monthNumber] || MONTH_COLORS[1]
 }
 
 export default MONTH_COLORS

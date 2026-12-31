@@ -1,5 +1,6 @@
 -- Pulso Verde — criação das tabelas em um projeto Supabase NOVO e isolado.
--- Ordem obrigatória: schema.sql -> migrations/20261231_harden_integrity.sql -> seed.sql.
+-- Ordem obrigatória para o esquema atual: schema.sql -> migrations/20261231_harden_integrity.sql
+-- -> migrations/20261231160000_annual_campaigns.sql -> seed.sql. Veja supabase/README.md.
 -- As tabelas permanecem sem acesso de cliente até a migração.
 -- Em uma instalação existente, use a migração após backup e revisão.
 BEGIN;

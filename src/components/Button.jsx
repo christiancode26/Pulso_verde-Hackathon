@@ -9,6 +9,7 @@ export default function Button({
   loading = false,
   icon = null,
   monthColor = null,
+  monthTextColor = '#FFFFFF',
   onClick,
   type = 'button',
   className = '',
@@ -27,7 +28,7 @@ export default function Button({
 
   if (variant === 'primary') {
     if (monthColor) {
-      dynamicInlineStyle = { backgroundColor: monthColor, color: '#FFFFFF' }
+      dynamicInlineStyle = { backgroundColor: monthColor, color: monthTextColor }
       variantStyles = 'hover:opacity-90'
     } else {
       variantStyles = 'bg-[#EC6FA3] hover:bg-[#d85c90] text-white' // Cor padrão Outubro do Figma

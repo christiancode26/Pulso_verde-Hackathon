@@ -251,7 +251,7 @@ export const POINTS_PER_MISSION = 10
 /**
  * Retorna as 2 missões de um mês específico (1 a 12)
  */
-export function getMissionsByMonth(mes = new Date().getMonth() + 1) {
+export function getMissionsByMonth(mes) {
   return MISSIONS.filter((m) => m.mes === Number(mes))
 }
 

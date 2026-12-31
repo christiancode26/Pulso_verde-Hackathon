@@ -20,12 +20,13 @@ import Button from '../components/Button'
 export default function Missao() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { userMissions, completeMission, completingMission, isDemoMode } = useAuth()
+  const { userMissions, completeMission, completingMission, isDemoMode, cycle, progressReady } = useAuth()
 
-  // Procura a missão pelo ID ou usa a primeira de Outubro como padrão
-  const mission = MISSIONS.find((m) => m.id === id) || MISSIONS.find((m) => m.mes === 10) || MISSIONS[0]
+  // A rota sem ID usa a missão do mês vigente; IDs inválidos não concluem outra missão.
+  const mission = MISSIONS.find((m) => m.id === id) || MISSIONS.find((m) => m.mes === cycle.month)
   const theme = getMonthTheme(mission.mes)
-  const status = userMissions[mission.id] || 'pendente'
+  const status = progressReady ? userMissions[mission.id] || 'pendente' : 'indisponivel'
+  const available = progressReady && mission.mes === cycle.month
 
   const [photoPreview, setPhotoPreview] = useState(null)
   const [photoName, setPhotoName] = useState('')
@@ -116,9 +117,9 @@ export default function Missao() {
           <div className="flex items-center gap-2">
             <span
               className="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider text-white"
-              style={{ backgroundColor: theme.hex }}
+              style={{ backgroundColor: theme.hex, color: theme.textColor }}
             >
-              Mês {mission.mes} • {theme.name}
+              {theme.name} · {cycle.year}
             </span>
             <span className="text-xs font-bold text-gray-400">
               Eixo {mission.eixo}
@@ -153,7 +154,7 @@ export default function Missao() {
         </div>
 
         <p className="text-xs text-gray-500">A conclusão é autodeclarada. Não há validação da ação física pelo sistema.</p>
-        {isDemoMode && (
+        {isDemoMode && available && (
         /* Prévia de foto fictícia, apenas local */
         <div className="p-5 rounded-2xl border border-dashed border-gray-200 bg-gray-50/50 space-y-3">
           <div className="flex items-center justify-between">
@@ -209,11 +210,16 @@ export default function Missao() {
 
         {/* Botões de Ação */}
         <div className="space-y-3 pt-2">
-          {status === 'concluida' ? (
+          {!progressReady ? <p role="status" className="text-sm text-gray-600">Progresso indisponível. Recarregue para consultar esta missão.</p> :
+            status === 'concluida' ? (
             <div className="w-full py-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 font-bold text-center flex items-center justify-center gap-2">
               <CheckCircle2 className="w-5 h-5 text-brand-green" />
               <span>Esta missão já foi concluída!</span>
             </div>
+          ) : !available ? (
+            <p role="status" className="p-4 bg-gray-100 rounded-2xl text-sm font-bold text-gray-600">
+              {mission.mes < cycle.month ? 'Campanha encerrada. Não é possível recuperar missões de meses passados.' : 'Campanha futura. As missões estarão disponíveis no mês correspondente.'}
+            </p>
           ) : (
             <>
               <Button
@@ -221,6 +227,7 @@ export default function Missao() {
                 size="lg"
                 fullWidth
                 monthColor={theme.hex}
+                monthTextColor={theme.textColor}
                 loading={loading || completingMission === mission.id}
                 disabled={Boolean(completingMission)}
                 onClick={handleComplete}
