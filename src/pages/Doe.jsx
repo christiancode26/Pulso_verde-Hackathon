@@ -12,6 +12,8 @@ export default function Doe() {
   const [customAmount, setCustomAmount] = useState('')
   const [isSuccess, setIsSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [simulatedAmount, setSimulatedAmount] = useState(0)
 
   const donationOptions = [
     {
@@ -43,13 +45,18 @@ export default function Doe() {
   const currentTotal = customAmount ? parseFloat(customAmount) || 0 : selectedAmount
 
   const handleDonate = async () => {
-    if (!currentTotal || currentTotal <= 0) return
+    if (!Number.isFinite(currentTotal) || currentTotal <= 0) return
     setLoading(true)
-    await makeDonation(currentTotal)
-    setTimeout(() => {
-      setLoading(false)
+    setError(null)
+    try {
+      const result = await makeDonation(currentTotal)
+      setSimulatedAmount(result.valor)
       setIsSuccess(true)
-    }, 800)
+    } catch {
+      setError('Não foi possível simular a doação.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -70,23 +77,23 @@ export default function Doe() {
             Doe aqui
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-            Transforme cuidado em impacto real.
+            Simule uma contribuição ambiental.
           </h1>
           <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed font-medium">
-            Sua doação fortalece projetos ambientais e prepara comunidades para os efeitos do clima.
+            Exemplo de como contribuições poderiam apoiar projetos ambientais. Nenhum pagamento real.
           </p>
         </div>
 
         {/* Card de Impacto da Comunidade */}
         <div className="bg-white/10 backdrop-blur-md border border-white/15 rounded-3xl p-5 sm:p-6 text-center shrink-0">
           <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-200 block mb-1">
-            Impacto da comunidade
+            Impacto ilustrativo
           </span>
           <span className="text-3xl sm:text-4xl font-black text-white block">
             1.240
           </span>
           <span className="text-xs text-emerald-100/80 mt-0.5 block">
-            mudas plantadas até agora
+            mudas (exemplo fictício)
           </span>
           <div className="flex justify-center gap-1 mt-2 text-emerald-300">
             <span>🍃</span>
@@ -96,6 +103,7 @@ export default function Doe() {
         </div>
       </div>
 
+      {error && <p role="alert" className="text-red-800">{error}</p>}
       {/* Modal / Card de Sucesso */}
       {isSuccess && (
         <div className="bg-emerald-50 border-2 border-emerald-300 rounded-3xl p-6 text-center space-y-3">
@@ -103,17 +111,17 @@ export default function Doe() {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <h3 className="text-lg font-black text-emerald-950">
-            Muito obrigado pela sua contribuição!
+            Simulação concluída!
           </h3>
           <p className="text-xs text-emerald-800 max-w-md mx-auto">
-            Sua doação de <strong>R$ {currentTotal.toFixed(2)}</strong> foi registrada com sucesso (simulação). Enviamos o comprovante para seu e-mail cadastrado.
+            Sua doação de <strong>R$ {simulatedAmount.toFixed(2)}</strong> foi simulada nesta tela. Nenhum pagamento, registro no banco ou comprovante.
           </p>
           <Button
             size="sm"
             variant="brand"
             onClick={() => setIsSuccess(false)}
           >
-            Fazer outra doação
+            Simular outra doação
           </Button>
         </div>
       )}
@@ -211,14 +219,15 @@ export default function Doe() {
               variant="primary"
               fullWidth
               loading={loading}
+              disabled={!Number.isFinite(currentTotal) || currentTotal <= 0}
               onClick={handleDonate}
               monthColor="#EC6FA3"
               icon={<Heart className="w-4 h-4 fill-white" />}
             >
-              Doar R$ {currentTotal > 0 ? currentTotal.toFixed(2) : '0,00'}
+              Simular doação R$ {currentTotal > 0 ? currentTotal.toFixed(2) : '0,00'}
             </Button>
             <p className="text-[11px] text-center text-gray-400 font-medium">
-              🔒 Pagamento seguro. Você receberá um recibo detalhado por e-mail.
+              Somente simulação: sem pagamento ou recibo.
             </p>
           </div>
         </div>
@@ -235,7 +244,7 @@ export default function Doe() {
           </div>
 
           <p className="text-xs text-gray-600 leading-relaxed">
-            Cada real é acompanhado rigorosamente e os resultados das compras de mudas e filtros são publicados mensalmente.
+            Exemplo fictício de distribuição dos recursos; não representa gastos ou projetos reais.
           </p>
 
           {/* Barras de Divisão do Recurso */}

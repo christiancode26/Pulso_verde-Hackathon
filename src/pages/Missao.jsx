@@ -20,7 +20,7 @@ import Button from '../components/Button'
 export default function Missao() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { userMissions, completeMission } = useAuth()
+  const { userMissions, completeMission, completingMission, isDemoMode } = useAuth()
 
   // Procura a missão pelo ID ou usa a primeira de Outubro como padrão
   const mission = MISSIONS.find((m) => m.id === id) || MISSIONS.find((m) => m.mes === 10) || MISSIONS[0]
@@ -32,6 +32,7 @@ export default function Missao() {
   const [validationRequested, setValidationRequested] = useState(status === 'em_validacao')
   const [toastMessage, setToastMessage] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [missionError, setMissionError] = useState(null)
 
   // Explicações educativas sobre a conexão com o Super El Niño
   const getElNinoReason = (eixo) => {
@@ -60,30 +61,41 @@ export default function Missao() {
   }
 
   const handleComplete = async () => {
+    setMissionError(null)
+    setToastMessage(null)
     setLoading(true)
-    const result = await completeMission(mission)
-    setLoading(false)
-    if (result) {
-      if (result.bonusWon) {
-        setToastMessage(`🎉 Parabéns! Você completou as 2 missões do mês e ganhou bônus de +${result.pointsWon} pontos!`)
+    try {
+      const result = await completeMission(mission)
+      if (result.alreadyCompleted) {
+        setToastMessage('Esta missão já estava concluída. Nenhum ponto adicional.')
+      } else if (result.bonusWon) {
+        setToastMessage(`🎉 Missões do mês concluídas! +${result.pointsWon} pontos (com bônus de +5)!`)
       } else {
-        setToastMessage(`✨ Missão concluída com sucesso! +${result.pointsWon} pontos e sequência aumentada!`)
+        setToastMessage(`✨ Missão concluída! +${result.pointsWon} pontos!`)
       }
-      setTimeout(() => navigate('/home'), 2000)
+    } catch {
+      setMissionError('Não foi possível confirmar a conclusão. Tente novamente.')
+    } finally {
+      setLoading(false)
     }
   }
 
   const handleRequestNeighborValidation = () => {
     setValidationRequested(true)
-    setToastMessage('👥 Pedido de confirmação enviado aos vizinhos do bairro!')
+    setToastMessage('👥 Pedido de confirmação simulado. Nenhum vizinho foi contactado.')
     setTimeout(() => setToastMessage(null), 3500)
   }
 
+  if (id && !MISSIONS.some(item => item.id === id)) return (
+    <div className="p-6"><p role="alert">Missão não encontrada.</p><Button onClick={() => navigate('/home')}>Voltar para o Início</Button></div>
+  )
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {missionError && <p role="alert" className="p-3 rounded-xl bg-red-50 text-red-800 text-sm">{missionError}</p>}
       {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
+        <div role="status" className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
           <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
           <span className="text-sm font-bold">{toastMessage}</span>
         </div>
@@ -140,7 +152,9 @@ export default function Missao() {
           </p>
         </div>
 
-        {/* Anexo de Foto (Opcional - Validação Comunitária) */}
+        <p className="text-xs text-gray-500">A conclusão é autodeclarada. Não há validação da ação física pelo sistema.</p>
+        {isDemoMode && (
+        /* Prévia de foto fictícia, apenas local */
         <div className="p-5 rounded-2xl border border-dashed border-gray-200 bg-gray-50/50 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -155,7 +169,7 @@ export default function Missao() {
           </div>
 
           <p className="text-[11px] text-gray-500">
-            Tire uma foto realizando a ação para inspirar a comunidade e garantir a validação antifraude pelos vizinhos.
+            Selecione apenas uma imagem fictícia. A prévia fica no dispositivo e não comprova a ação.
           </p>
 
           {photoPreview ? (
@@ -191,6 +205,7 @@ export default function Missao() {
             </label>
           )}
         </div>
+        )}
 
         {/* Botões de Ação */}
         <div className="space-y-3 pt-2">
@@ -206,14 +221,15 @@ export default function Missao() {
                 size="lg"
                 fullWidth
                 monthColor={theme.hex}
-                loading={loading}
+                loading={loading || completingMission === mission.id}
+                disabled={Boolean(completingMission)}
                 onClick={handleComplete}
                 icon={<CheckCircle2 className="w-5 h-5" />}
               >
                 Marcar como feita (+{mission.pontos} pts)
               </Button>
 
-              <button
+              {isDemoMode && <button
                 type="button"
                 onClick={handleRequestNeighborValidation}
                 disabled={validationRequested}
@@ -226,15 +242,15 @@ export default function Missao() {
                 {validationRequested ? (
                   <>
                     <Clock className="w-4 h-4 text-amber-600" />
-                    <span>Em validação pelos vizinhos</span>
+                    <span>Confirmação simulada</span>
                   </>
                 ) : (
                   <>
                     <Users className="w-4 h-4 text-emerald-600" />
-                    <span>Pedir confirmação de um vizinho</span>
+                    <span>Simular confirmação de um vizinho</span>
                   </>
                 )}
-              </button>
+              </button>}
             </>
           )}
         </div>

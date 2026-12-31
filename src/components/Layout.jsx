@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 
 export default function Layout() {
   const location = useLocation()
-  const { isDemoMode } = useAuth()
+  const { isDemoMode, dataNotice } = useAuth()
   const isLoginPage = location.pathname === '/login'
 
   if (isLoginPage) {
@@ -84,6 +84,7 @@ export default function Layout() {
             Modo demonstração · Use somente dados fictícios.
           </p>
         )}
+        {dataNotice && <p role="alert" className="px-4 py-3 text-sm text-red-800 bg-red-50">{dataNotice}</p>}
         <Outlet />
       </main>
 

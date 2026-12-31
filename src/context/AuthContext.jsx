@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase, authMode, isDemoMode, isSupabaseConfigured } from '../lib/supabase'
-import { getMissionsByMonth, BONUS_POINTS_MONTH_COMPLETED } from '../data/missions'
+import { MISSIONS, getMissionsByMonth, BONUS_POINTS_MONTH_COMPLETED } from '../data/missions'
+import { loadRemoteProgress, completeRemoteMission } from '../services/missionService'
 import {
   DEMO_USER, DEMO_SESSION_KEY, DEMO_PROFILE_KEY, DEMO_MISSIONS_KEY,
   clearLegacyStorage, getDemoUser, getSessionUser, readStorage, writeStorage,
@@ -57,10 +58,14 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getDemoUser(getStorage(), authMode))
   const [profile, setProfile] = useState(() => isDemoMode ? loadDemoProfile() : EMPTY_PROFILE)
   const [userMissions, setUserMissions] = useState(() => isDemoMode ? loadDemoMissions() : {})
-  const [braceletClaims, setBraceletClaims] = useState([])
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [authNotice, setAuthNotice] = useState('')
+  const [dataNotice, setDataNotice] = useState('')
+  const [completingMission, setCompletingMission] = useState(null)
   const activeUserId = useRef(null)
+  const sessionEpoch = useRef(0)
+  const inFlight = useRef(null)
+  const demoMissionsRef = useRef(userMissions)
 
   useEffect(() => { clearLegacyStorage(getStorage()) }, [])
 
@@ -84,9 +89,12 @@ export function AuthProvider({ children }) {
     const id = currentUser?.id ?? null
     if (activeUserId.current !== id) {
       activeUserId.current = id
+      sessionEpoch.current += 1
+      inFlight.current = null
+      setCompletingMission(null)
+      setDataNotice('')
       setProfile(EMPTY_PROFILE)
       setUserMissions({})
-      setBraceletClaims([])
       setLoading(Boolean(id))
     } else if (!id) {
       setLoading(false)
@@ -96,25 +104,18 @@ export function AuthProvider({ children }) {
 
   const fetchProfile = async (userId, isActive = () => true) => {
     if (!userId || !isSupabaseConfigured) return
-    const isCurrent = () => isActive() && activeUserId.current === userId
+    const epoch = sessionEpoch.current
+    const isCurrent = () => isActive() && activeUserId.current === userId && sessionEpoch.current === epoch
     try {
-      const [{ data, error }, { data: missions, error: missionError }] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', userId).single(),
-        supabase.from('user_missions').select('*').eq('user_id', userId),
-      ])
+      const { profile: data, missions, actionsCompleted } = await loadRemoteProgress(supabase, userId)
       if (!isCurrent()) return
-      if (error) console.warn('Não foi possível carregar o perfil.')
-      if (missionError) console.warn('Não foi possível carregar as missões.')
-      if (data && !error) {
-        setProfile({ ...EMPTY_PROFILE, nome: data.nome || EMPTY_PROFILE.nome,
-          cidade: data.cidade || EMPTY_PROFILE.cidade, bairro: data.bairro || EMPTY_PROFILE.bairro,
-          pontos: data.pontos ?? 0, streak: data.streak ?? 0 })
-      }
-      if (!missionError) {
-        setUserMissions(Object.fromEntries((missions || []).map(m => [m.mission_id, m.status])))
-      }
+      setProfile({ ...EMPTY_PROFILE, nome: data.nome || EMPTY_PROFILE.nome,
+        cidade: data.cidade || EMPTY_PROFILE.cidade, bairro: data.bairro || EMPTY_PROFILE.bairro,
+        pontos: data.pontos, streak: data.streak, acoesFeitas: actionsCompleted })
+      setUserMissions(missions)
+      setDataNotice('')
     } catch {
-      if (isCurrent()) console.warn('Não foi possível carregar os dados da conta.')
+      if (isCurrent()) setDataNotice('Não foi possível carregar o progresso. Confira a configuração do Supabase e recarregue a página.')
     }
   }
 
@@ -189,7 +190,6 @@ export function AuthProvider({ children }) {
     if (isDemoMode) {
       setUser(null)
       writeStorage(getStorage(), DEMO_SESSION_KEY, null)
-      setBraceletClaims([])
       return
     }
     requireSupabase()
@@ -204,116 +204,64 @@ export function AuthProvider({ children }) {
     applySession(null)
   }
 
-  // Concluir uma missão
+  // Conclusão autodeclarada. Em Supabase, somente a RPC decide e grava o progresso.
   const completeMission = async (mission) => {
-    const missionId = typeof mission === 'string' ? mission : mission.id
-    const mes = mission?.mes || 10
-    const currentMissions = getMissionsByMonth(mes)
+    const missionId = typeof mission === 'string' ? mission : mission?.id
+    const catalogMission = MISSIONS.find(item => item.id === missionId)
+    if (!catalogMission || !user) throw new Error('Missão inválida ou sessão indisponível.')
 
-    if (userMissions[missionId] === 'concluida') return
-
-    const newMissionsState = {
-      ...userMissions,
-      [missionId]: 'concluida',
-    }
-    setUserMissions(newMissionsState)
-
-    const m1 = currentMissions[0]?.id
-    const m2 = currentMissions[1]?.id
-    const bothCompleted =
-      newMissionsState[m1] === 'concluida' && newMissionsState[m2] === 'concluida'
-
-    let pointsToAdd = 10
-    let bonusWon = false
-    if (bothCompleted && (missionId === m1 || missionId === m2)) {
-      pointsToAdd += BONUS_POINTS_MONTH_COMPLETED
-      bonusWon = true
-    }
-
-    setProfile((prev) => ({
-      ...prev,
-      pontos: prev.pontos + pointsToAdd,
-      streak: prev.streak + 1,
-      acoesFeitas: prev.acoesFeitas + 1,
-    }))
-
-    if (isSupabaseConfigured && user) {
+    if (isSupabaseConfigured) {
+      if (activeUserId.current !== user.id) throw new Error('Sessão alterada. Entre novamente.')
+      if (inFlight.current) throw new Error('Aguarde a conclusão em andamento.')
+      const request = { epoch: sessionEpoch.current, userId: user.id }
+      inFlight.current = request
+      setCompletingMission(missionId)
       try {
-        await supabase.from('user_missions').upsert({
-          user_id: user.id,
-          mission_id: missionId,
-          mes: mes,
-          status: 'concluida',
-          criado_em: new Date().toISOString(),
-        })
-
-        await supabase.from('profiles').update({
-          pontos: profile.pontos + pointsToAdd,
-          streak: profile.streak + 1,
-          ultimo_dia_ativo: new Date().toISOString(),
-        }).eq('id', user.id)
-      } catch (e) {
-        console.warn('Erro ao sincronizar com Supabase:', e)
+        const result = await completeRemoteMission(supabase, missionId)
+        if (sessionEpoch.current !== request.epoch || activeUserId.current !== request.userId) {
+          throw new Error('Sessão alterada. Confira seu progresso ao entrar novamente.')
+        }
+        setUserMissions(result.missions)
+        setProfile(prev => ({ ...prev, pontos: result.pointsTotal, streak: result.streak, acoesFeitas: result.actionsCompleted }))
+        // Se a leitura inicial falhou, preserve o aviso de perfil até uma recarga.
+        return result
+      } finally {
+        if (inFlight.current === request) {
+          inFlight.current = null
+          setCompletingMission(null)
+        }
       }
     }
 
-    return { pointsWon: pointsToAdd, bonusWon }
+    if (!isDemoMode) throw new Error('Acesso indisponível.')
+    const previous = demoMissionsRef.current
+    if (previous[missionId] === 'concluida') return { pointsWon: 0, bonusWon: false, alreadyCompleted: true }
+    const updated = { ...previous, [missionId]: 'concluida' }
+    demoMissionsRef.current = updated
+    setUserMissions(updated)
+    const monthMissions = getMissionsByMonth(catalogMission.mes)
+    const bonusWon = monthMissions.length === 2 && monthMissions.every(item => updated[item.id] === 'concluida')
+    const pointsWon = catalogMission.pontos + (bonusWon ? BONUS_POINTS_MONTH_COMPLETED : 0)
+    setProfile(prev => ({ ...prev, pontos: prev.pontos + pointsWon, streak: prev.streak + 1, acoesFeitas: prev.acoesFeitas + 1 }))
+    return { pointsWon, bonusWon, alreadyCompleted: false }
   }
 
+  // Feed e cenários não comprovam uma ação. Pontos extras existem apenas na demo.
   const addPoints = async (amount = 10) => {
-    setProfile((prev) => ({
-      ...prev,
-      pontos: prev.pontos + amount,
-      acoesFeitas: prev.acoesFeitas + 1,
-    }))
-
-    if (isSupabaseConfigured && user) {
-      try {
-        await supabase.from('profiles').update({
-          pontos: profile.pontos + amount,
-          ultimo_dia_ativo: new Date().toISOString(),
-        }).eq('id', user.id)
-      } catch (e) {
-        console.warn(e)
-      }
-    }
+    if (!isDemoMode || !user || ![5, 10].includes(amount)) return false
+    setProfile(prev => ({ ...prev, pontos: prev.pontos + amount, acoesFeitas: prev.acoesFeitas + 1 }))
+    return true
   }
 
-  const claimBracelet = async (marco, endereco) => {
-    const claim = {
-      marco,
-      endereco,
-      status: 'pedida',
-      data: new Date().toLocaleDateString('pt-BR'),
-    }
-    setBraceletClaims((prev) => [...prev, claim])
-
-    if (isSupabaseConfigured && user) {
-      try {
-        await supabase.from('bracelet_claims').insert({
-          user_id: user.id,
-          marco,
-          endereco,
-          status: 'pedida',
-        })
-      } catch (e) {
-        console.warn(e)
-      }
-    }
-    return claim
+  // Fluxos ilustrativos: sem dados de endereço, recibo ou valor gravados no banco.
+  const claimBracelet = async (marco) => {
+    if (![3, 6, 12].includes(marco)) throw new Error('Marco inválido.')
+    return { simulated: true, marco }
   }
 
   const makeDonation = async (valor) => {
-    if (isSupabaseConfigured && user) {
-      try {
-        await supabase.from('donations').insert({
-          user_id: user.id,
-          valor,
-        })
-      } catch (e) {
-        console.warn(e)
-      }
-    }
+    if (!Number.isFinite(valor) || valor <= 0) throw new Error('Valor inválido.')
+    return { simulated: true, valor }
   }
 
   return (
@@ -327,6 +275,8 @@ export function AuthProvider({ children }) {
         hasAccess: Boolean(user),
         isDemoMode,
         authNotice,
+        dataNotice,
+        completingMission,
         enterDemo,
         completeMission,
         addPoints,
@@ -336,7 +286,6 @@ export function AuthProvider({ children }) {
         signUp,
         signInWithGoogle,
         signOut,
-        refreshProfile: () => user && fetchProfile(user.id),
       }}
     >
       {children}

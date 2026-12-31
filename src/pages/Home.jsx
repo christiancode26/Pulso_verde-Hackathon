@@ -10,8 +10,9 @@ import BraceletIcon from '../components/BraceletIcon'
 
 export default function Home() {
   const navigate = useNavigate()
-  const { profile, userMissions, completeMission } = useAuth()
+  const { profile, userMissions, completeMission, completingMission, isDemoMode } = useAuth()
   const [toastMessage, setToastMessage] = useState(null)
+  const [missionError, setMissionError] = useState(null)
 
   // Mês atual (10 = Outubro conforme o Figma)
   const currentMonth = 10
@@ -26,22 +27,29 @@ export default function Home() {
 
   // Tratamento da conclusão de missão com bônus
   const handleComplete = async (mission) => {
-    const result = await completeMission(mission)
-    if (result) {
-      if (result.bonusWon) {
-        setToastMessage(`🎉 Parabéns! Você completou as missões do mês! Ganhou +${result.pointsWon} pontos (com bônus de +5)!`)
+    setMissionError(null)
+    setToastMessage(null)
+    try {
+      const result = await completeMission(mission)
+      if (result.alreadyCompleted) {
+        setToastMessage('Esta missão já estava concluída. Nenhum ponto adicional.')
+      } else if (result.bonusWon) {
+        setToastMessage(`🎉 Parabéns! Você completou as missões do mês! +${result.pointsWon} pontos (com bônus de +5)!`)
       } else {
-        setToastMessage(`✨ Ação concluída! +${result.pointsWon} pontos e sequência aumentada!`)
+        setToastMessage(`✨ Ação concluída! +${result.pointsWon} pontos!`)
       }
       setTimeout(() => setToastMessage(null), 4000)
+    } catch {
+      setMissionError('Não foi possível confirmar a conclusão. Tente novamente.')
     }
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6">
+      {missionError && <p role="alert" className="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{missionError}</p>}
       {/* Toast de Notificação de Pontos */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
+        <div role="status" className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
           <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
           <span className="text-sm font-bold">{toastMessage}</span>
         </div>
@@ -239,6 +247,8 @@ export default function Home() {
                           size="sm"
                           variant="primary"
                           monthColor={theme.hex}
+                          loading={completingMission === mission.id}
+                          disabled={Boolean(completingMission)}
                           onClick={(e) => {
                             e.stopPropagation()
                             handleComplete(mission)
@@ -252,7 +262,8 @@ export default function Home() {
                 )
               })}
 
-              {/* Missões complementares visíveis na imagem de referência do Figma */}
+              {isDemoMode && <>
+              {/* Missões complementares ilustrativas */}
               {/* Missão em Validação */}
               <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start sm:items-center gap-3.5">
@@ -310,12 +321,14 @@ export default function Home() {
                   </div>
                 </div>
               </div>
+              </>}
             </div>
           </div>
         </div>
 
         {/* Coluna Lateral Direita (4 colunas no Desktop - Cards do Figma) */}
         <div className="lg:col-span-4 space-y-5">
+          <p className="text-xs text-gray-500">Nível, meta do bairro e recompensas: exemplos ilustrativos do protótipo.</p>
           {/* Card: Seu Nível */}
           <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm">
             <div className="flex items-center gap-3.5 mb-4">

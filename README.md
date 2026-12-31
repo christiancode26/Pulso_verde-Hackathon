@@ -16,7 +16,7 @@ O Pulso Verde reúne missões mensais, campanhas de conscientização, pontuaç�
 
 | Recurso | Implementação no protótipo |
 |---|---|
-| Missões e gamificação | Conclusão de missões, pontuação, bônus mensal e progresso; persistência local e integração parcial com Supabase. |
+| Missões e gamificação | Conclusão de missões, pontuação, bônus mensal e progresso; persistência local na demo e conclusão autodeclarada por RPC no Supabase experimental. |
 | Calendário e conquistas | Interface com 12 campanhas, emblemas e marcos de reconhecimento. A apresentação usa dados ilustrativos e mantém outubro como mês de referência em algumas telas. |
 | Perfil | Visualização de pontuação, conquistas e informações do participante. |
 | Alertas meteorológicos | Previsões indicativas por cidade via Open-Meteo e cenários fictícios em modos separados, com regras experimentais e origem explícita. |
@@ -73,11 +73,13 @@ O modo local não oferece autenticação real e não apresenta formulários de l
 
 ### Integração com Supabase (experimental)
 
-O arquivo [`.env.example`](.env.example) documenta as variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. O diretório [`supabase/`](supabase/) contém o [esquema SQL](supabase/schema.sql) e os [dados iniciais](supabase/seed.sql).
+O arquivo [`.env.example`](.env.example) documenta as variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. O [guia do Supabase](supabase/README.md) explica como preparar um ambiente isolado: [esquema SQL](supabase/schema.sql) → [migração de integridade](supabase/migrations/20261231_harden_integrity.sql) → [dados iniciais](supabase/seed.sql).
 
 Variáveis incompletas ou inválidas bloqueiam a entrada, sem recorrer à demonstração. Com o Supabase configurado, apenas uma sessão emitida pelo SDK libera as rotas. Um cadastro que exige confirmação não inicia sessão até o usuário entrar com sua conta.
 
-Caso a integração seja estudada, utilize somente um ambiente de teste isolado, com dados fictícios e uma chave pública do cliente. Nunca coloque uma chave de serviço ou segredos em variáveis `VITE_*`. A autenticação, as políticas de acesso ao banco e a integridade da pontuação precisam de revisão antes de qualquer publicação com usuários reais.
+Caso a integração seja estudada, utilize somente um ambiente de teste isolado, com dados fictícios e uma chave pública do cliente. Nunca coloque uma chave de serviço ou segredos em variáveis `VITE_*`. A migração revoga escritas diretas dos clientes, restringe a leitura dos dados pessoais ao próprio usuário por RLS e calcula pontuação, bônus e sequência no banco. Ela não valida a realização física das ações. Feed, doações e resgates continuam ilustrativos e não gravam dados. O catálogo ainda é de ciclo único, sem renovação por ano.
+
+**Não aplique a migração diretamente em um banco existente:** ela bloqueia históricos de progresso não reconciliados, contas sem perfil, duplicidades e políticas personalizadas. Faça backup e revise os dados antes de qualquer adoção. A integração precisa de validação em um Supabase de teste antes de publicação com usuários reais.
 
 ### Build e pré-visualização
 
@@ -87,7 +89,7 @@ npm run build
 npm run preview
 ```
 
-Os testes do Node.js verificam a separação de modos de autenticação, a sessão demonstrativa, a limpeza das chaves legadas, a validação de previsões e os cenários meteorológicos. Não substituem testes de integração com Supabase e Open-Meteo reais.
+Os testes do Node.js verificam a separação de modos de autenticação, a sessão demonstrativa, a limpeza das chaves legadas, a validação de previsões os cenários meteorológicos e as respostas das RPCs de progresso. O [teste SQL](supabase/tests/integrity.sql) verifica políticas, permissões, restrições e créditos em banco isolado. Não substituem testes de integração com Supabase e Open-Meteo reais.
 
 A pré-visualização local serve para conferir o build; não representa uma implantação pública validada.
 
@@ -100,9 +102,9 @@ src/
 ├── data/         # Catálogo de missões e alertas simulados
 ├── lib/          # Cliente Supabase
 ├── pages/        # Telas e fluxos do protótipo
-├── services/     # Integração meteorológica
+├── services/     # Integrações meteorológica e de progresso
 └── theme/        # Cores e campanhas mensais
-supabase/         # Esquema SQL e dados iniciais
+supabase/         # Esquema, migração, seeds e testes SQL
 fotos/            # Registros do projeto
 ```
 
@@ -116,7 +118,7 @@ Esses materiais preservam a proposta original; não constituem garantia de que t
 
 - Validar a autenticação em um ambiente Supabase de teste (incluindo confirmação de e-mail e OAuth), após separar a entrada demonstrativa da sessão real.
 - Validar a consulta Open-Meteo em condições reais de rede e manter a distinção entre previsões e simulações.
-- Revisar as políticas de acesso do Supabase, a integridade da pontuação e a persistência.
+- Validar a migração de integridade e suas políticas RLS em um projeto Supabase isolado; reconciliar históricos legados antes de usá-la em bases existentes.
 - Substituir referências de calendário fixas por progresso baseado em data e estado do usuário.
 - Adicionar testes automatizados e validar uma demonstração pública segura.
 
