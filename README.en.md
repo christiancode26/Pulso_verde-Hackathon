@@ -19,12 +19,21 @@ Pulso Verde brings together monthly missions, awareness campaigns, points and co
 | Missions and gamification | Mission completion, points, monthly bonuses and progress; local persistence and partial Supabase integration. |
 | Calendar and achievements | Twelve campaigns, badges and recognition milestones. Illustrative data is used, with October fixed as the reference month in some screens. |
 | Profile | Participant information, points and achievements. |
-| Weather alerts | City-based forecasts from Open-Meteo, experimental risk rules and simulated data. |
+| Weather alerts | City-based indicative forecasts from Open-Meteo and fictional scenarios in separate modes, with experimental rules and explicit provenance. |
 | Authentication | Credential-free demo entry and Supabase Auth (email and Google) in separate environments; experimental integration. |
 | Feed and neighborhood ranking | Simulated posting, action confirmation and neighborhood rankings. |
 | Donations and bracelet claims | Interface demonstrations only; no actual payments, shipments or receipts. |
 
-**Important:** this MVP is not an official warning service or a production-ready platform. Experimental weather signals may currently appear alongside simulated examples. Do not rely on the application for emergency decisions. Use fictional data only; do not enter real passwords, addresses or other personal information.
+**Important:** this MVP is not an official warning service or a production-ready platform. Weather indicators are experimental. Forecasts and simulations are never combined, and failed requests show unavailability instead of fictional data. Do not rely on the application for emergency decisions. Use fictional data only; do not enter real passwords, addresses or other personal information.
+
+## Weather forecasts and scenarios
+
+- **Open-Meteo forecast:** city-level queries for Brazilian cities (optional state qualifier). Displays the resolved location, forecast period, query time and indicators calculated from the first forecast day’s maximum and daily total, and consecutive sequences across the forecast. Ambiguous locations, failed requests and invalid data produce no indicators.
+- **Simulations:** explicitly selected fictional examples, separate from forecasts even in copied text. Illustrative missions award fictional points only in demo mode.
+
+Colors and thresholds are educational hackathon rules, not official criteria. Forecast sequences of precipitation or dry days do not diagnose flooding, landslides or drought. No generated indicator does not guarantee an absence of risk. Consult official warnings.
+
+Technical API references: [Weather forecast](https://open-meteo.com/en/docs) and [Geocoding](https://open-meteo.com/en/docs/geocoding-api).
 
 ## Technology stack
 
@@ -78,7 +87,7 @@ npm run build
 npm run preview
 ```
 
-Node.js tests cover mode separation, the demo marker, legacy-key cleanup and session object requirements. They do not replace integration testing against a Supabase test environment.
+Node.js tests cover authentication mode separation, demo sessions, legacy-key cleanup, forecast validation and weather scenarios. They do not replace integration testing against live Supabase and Open-Meteo services.
 
 Local preview is intended to check the build; it does not represent a validated public deployment.
 
@@ -106,7 +115,7 @@ These materials preserve the original concept; they do not imply that all requir
 ## Technical roadmap
 
 - Validate authentication in a Supabase test environment (including email confirmation and OAuth), following separation of demo entry and real sessions.
-- Visually distinguish API forecasts from simulated scenarios.
+- Validate Open-Meteo requests under real network conditions and maintain the separation of forecasts and simulations.
 - Review Supabase access policies, scoring integrity and persistence.
 - Replace fixed calendar references with date- and user-based progress.
 - Add automated tests and validate a safe public demonstration.

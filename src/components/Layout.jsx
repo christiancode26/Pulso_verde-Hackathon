@@ -88,7 +88,7 @@ export default function Layout() {
       </main>
 
       {/* Barra de Navegação Inferior (Mobile-first, oculta sm+) */}
-      <BottomNav alertCount={1} />
+      <BottomNav />
     </div>
   )
 }

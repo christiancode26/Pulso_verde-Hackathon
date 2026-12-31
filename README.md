@@ -19,12 +19,21 @@ O Pulso Verde reúne missões mensais, campanhas de conscientização, pontuaç�
 | Missões e gamificação | Conclusão de missões, pontuação, bônus mensal e progresso; persistência local e integração parcial com Supabase. |
 | Calendário e conquistas | Interface com 12 campanhas, emblemas e marcos de reconhecimento. A apresentação usa dados ilustrativos e mantém outubro como mês de referência em algumas telas. |
 | Perfil | Visualização de pontuação, conquistas e informações do participante. |
-| Alertas meteorológicos | Consulta de previsão por cidade via Open-Meteo, regras experimentais de risco e uso de dados simulados. |
+| Alertas meteorológicos | Previsões indicativas por cidade via Open-Meteo e cenários fictícios em modos separados, com regras experimentais e origem explícita. |
 | Autenticação | Entrada demonstrativa sem credenciais e autenticação Supabase Auth (e-mail e Google) em ambientes separados; integração experimental. |
 | Feed e ranking | Fluxos simulados de publicação, confirmação de ações e classificação de bairros. |
 | Doações e resgate de pulseiras | Demonstração de interface; não realiza pagamentos, envios ou emissão de comprovantes reais. |
 
-**Importante:** este MVP não é um serviço oficial de alertas, nem uma plataforma pronta para produção. Os sinais meteorológicos são experimentais e atualmente podem ser exibidos ao lado de exemplos simulados. Não utilize o aplicativo para tomar decisões de emergência. Use apenas dados fictícios na demonstração; não informe senhas, endereços ou outros dados pessoais reais.
+**Importante:** este MVP não é um serviço oficial de alertas, nem uma plataforma pronta para produção. Os indicadores meteorológicos são experimentais. Previsões e simulações nunca são combinadas, e falhas exibem indisponibilidade sem substituição por exemplos fictícios. Não utilize o aplicativo para tomar decisões de emergência. Use apenas dados fictícios na demonstração; não informe senhas, endereços ou outros dados pessoais reais.
+
+## Previsões e cenários meteorológicos
+
+- **Previsão Open-Meteo:** consulta municipal por cidade brasileira (com estado opcional). Exibe localidade, período, momento da consulta e indicadores calculados a partir da máxima e do total diário previstos no primeiro dia e de sequências consecutivas na previsão. Cidades ambíguas, falhas de consulta e dados inválidos não geram indicadores.
+- **Simulações:** exemplos fictícios selecionados explicitamente, separados das previsões até no texto copiado. As missões ilustrativas concedem pontos fictícios somente no modo demonstração.
+
+As cores e os limiares de temperatura/precipitação são critérios educativos do hackathon, não critérios oficiais. Sequências de chuva ou de dias sem precipitação são previsões, não diagnósticos de enchente, deslizamento ou seca. A ausência de indicadores não significa ausência de risco. Consulte os avisos oficiais.
+
+Referências técnicas da API: [Previsão meteorológica](https://open-meteo.com/en/docs) e [Geocodificação](https://open-meteo.com/en/docs/geocoding-api).
 
 ## Tecnologias
 
@@ -78,7 +87,7 @@ npm run build
 npm run preview
 ```
 
-Os testes do Node.js verificam a separação de modos, o marcador demonstrativo, a limpeza das chaves legadas e os requisitos do objeto de sessão. Não substituem testes de integração com um Supabase de teste.
+Os testes do Node.js verificam a separação de modos de autenticação, a sessão demonstrativa, a limpeza das chaves legadas, a validação de previsões e os cenários meteorológicos. Não substituem testes de integração com Supabase e Open-Meteo reais.
 
 A pré-visualização local serve para conferir o build; não representa uma implantação pública validada.
 
@@ -106,7 +115,7 @@ Esses materiais preservam a proposta original; não constituem garantia de que t
 ## Próximos passos técnicos
 
 - Validar a autenticação em um ambiente Supabase de teste (incluindo confirmação de e-mail e OAuth), após separar a entrada demonstrativa da sessão real.
-- Distinguir visualmente previsões obtidas da API e cenários simulados.
+- Validar a consulta Open-Meteo em condições reais de rede e manter a distinção entre previsões e simulações.
 - Revisar as políticas de acesso do Supabase, a integridade da pontuação e a persistência.
 - Substituir referências de calendário fixas por progresso baseado em data e estado do usuário.
 - Adicionar testes automatizados e validar uma demonstração pública segura.

@@ -4,11 +4,11 @@ import Badge from './Badge'
 import Button from './Button'
 
 export default function AlertCard({
-  title = 'Chuva forte hoje à noite',
-  description = 'Evite áreas alagadas entre 19h e 23h.',
+  title = 'Exemplo de chuva intensa',
+  description = 'Cenário ilustrativo; não representa uma previsão atual.',
   level = 'laranja', // verde, amarelo, laranja, vermelho
   type = 'Enchente',
-  time = 'Hoje entre 19h e 23h',
+  time = 'Período fictício',
   compact = false,
   actions = [],
   onNotifyNeighbors,
@@ -75,7 +75,7 @@ export default function AlertCard({
           </div>
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-0.5">
-              Alerta do seu bairro
+              Exemplo simulado
             </div>
             <h4 className="text-sm font-bold text-gray-900 leading-tight">{title}</h4>
             <p className="text-xs text-gray-500 mt-0.5">{description}</p>
@@ -96,7 +96,7 @@ export default function AlertCard({
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Badge variant="risk" level={level}>
-                Nível {level.toUpperCase()}
+                Exemplo {level.toUpperCase()}
               </Badge>
               {type && (
                 <span className="text-xs font-semibold text-gray-400">• {type}</span>
@@ -117,7 +117,7 @@ export default function AlertCard({
       {actions && actions.length > 0 && (
         <div className="space-y-2 pt-1">
           <div className="text-xs font-bold uppercase tracking-wider text-gray-500">
-            O que fazer agora:
+            Atividades ilustrativas:
           </div>
           <ul className="space-y-1.5 text-xs text-gray-700">
             {actions.map((item, idx) => (
@@ -137,7 +137,7 @@ export default function AlertCard({
           icon={<Share2 className="w-4 h-4" />}
           onClick={onNotifyNeighbors}
         >
-          Avisar vizinhos
+          Copiar exemplo fictício
         </Button>
       </div>
     </div>
