@@ -46,8 +46,8 @@ Pulso Verde brings together monthly missions, awareness campaigns, points and co
 - npm and Git.
 
 ```bash
-git clone https://github.com/christiancode26/Hackathon_el_nino.git
-cd Hackathon_el_nino
+git clone https://github.com/christiancode26/Pulso_verde-Hackathon.git
+cd Pulso_verde-Hackathon
 npm ci
 npm run dev
 ```
