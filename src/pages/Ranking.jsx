@@ -1,10 +1,9 @@
-import React, { useState } from 'react'
-import { Trophy, Leaf, ChevronDown } from 'lucide-react'
+import React from 'react'
+import { Trophy, Leaf } from 'lucide-react'
 import ProgressBar from '../components/ProgressBar'
 import RankingItem from '../components/RankingItem'
 
 export default function Ranking() {
-  const [period, setPeriod] = useState('Este mês')
 
   const top3 = [
     {
@@ -58,13 +57,7 @@ export default function Ranking() {
           </h1>
         </div>
 
-        {/* Dropdown de Período */}
-        <div className="relative">
-          <button className="flex items-center gap-1.5 px-4 py-2 bg-white rounded-2xl border border-gray-200 text-xs font-bold text-gray-700 shadow-sm hover:bg-gray-50">
-            <span>{period}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
-          </button>
-        </div>
+        <span className="text-xs font-semibold text-gray-500">Exemplo mensal</span>
       </div>
 
       {/* Meta da Cidade de São Paulo */}
@@ -142,17 +135,6 @@ export default function Ranking() {
             ))}
           </div>
 
-          {/* Destaque Fixo do Seu Bairro (Vila Mariana - 2º lugar) */}
-          <div className="pt-3">
-            <RankingItem
-              rank={2}
-              name="Vila Mariana"
-              initials="VM"
-              points={46780}
-              isUserNeighborhood={true}
-              highlightColor="#EC6FA3"
-            />
-          </div>
         </div>
       </div>
     </div>

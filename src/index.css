@@ -10,3 +10,15 @@ body {
   background-color: #F5F7F6;
   color: #1F2933;
 }
+
+/* Navegação por teclado e preferência de movimento reduzido. */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #166534;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

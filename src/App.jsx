@@ -1,19 +1,19 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 
 // Páginas (Seção 8 do CONTEXT.md)
-import Login from './pages/Login'
-import Home from './pages/Home'
-import Missao from './pages/Missao'
-import Feed from './pages/Feed'
-import Calendario from './pages/Calendario'
-import Ranking from './pages/Ranking'
-import Perfil from './pages/Perfil'
-import Resgate from './pages/Resgate'
-import Doe from './pages/Doe'
-import Alertas from './pages/Alertas'
+const Login = lazy(() => import('./pages/Login'))
+const Home = lazy(() => import('./pages/Home'))
+const Missao = lazy(() => import('./pages/Missao'))
+const Feed = lazy(() => import('./pages/Feed'))
+const Calendario = lazy(() => import('./pages/Calendario'))
+const Ranking = lazy(() => import('./pages/Ranking'))
+const Perfil = lazy(() => import('./pages/Perfil'))
+const Resgate = lazy(() => import('./pages/Resgate'))
+const Doe = lazy(() => import('./pages/Doe'))
+const Alertas = lazy(() => import('./pages/Alertas'))
 
 // Guard de acesso: sessão real ou entrada explícita em demonstração
 function ProtectedRoute({ children }) {
@@ -53,6 +53,7 @@ function PublicOnlyRoute({ children }) {
 
 export default function App() {
   return (
+    <Suspense fallback={<div role="status" className="min-h-screen flex items-center justify-center text-sm text-gray-600">Carregando Pulso Verde…</div>}>
     <Routes>
       {/* 01 - Tela de Login e Cadastro */}
       <Route
@@ -88,5 +89,6 @@ export default function App() {
       {/* Rota coringa */}
       <Route path="*" element={<Navigate to="/home" replace />} />
     </Routes>
+    </Suspense>
   )
 }

@@ -8,6 +8,16 @@ Protótipo web de mobilização comunitária desenvolvido em equipe para um hack
 
 **Status:** MVP de hackathon • Interface em português • Demonstração local
 
+## Demonstração visual
+
+![Painel do Pulso Verde com campanha mensal, missões e progresso](docs/screenshots/dashboard.jpg)
+
+| Calendário anual | Alertas no celular |
+|---|---|
+| [![Calendário de campanhas](docs/screenshots/calendario.jpg)](docs/screenshots/calendario.jpg) | <a href="docs/screenshots/mobile-alertas.jpg"><img src="docs/screenshots/mobile-alertas.jpg" alt="Alertas meteorológicos simulados em tela mobile" width="200"></a> |
+
+Capturas da aplicação executada localmente, com dados fictícios e relógio controlado em abril de 2026. A tela de alertas mostra explicitamente uma simulação. Não há demonstração pública validada; siga as instruções de execução abaixo.
+
 ## O projeto
 
 O Pulso Verde reúne missões mensais, campanhas de conscientização, pontuação e telas de interação comunitária em uma interface mobile-first. O MVP explora a ideia de reconhecer a participação dos moradores com emblemas digitais e pulseiras de material reciclado.
@@ -48,12 +58,18 @@ Referências técnicas da API: [Previsão meteorológica](https://open-meteo.com
 | Tecnologia | Aplicação |
 |---|---|
 | JavaScript e React 18 | Interface, componentes e gerenciamento de estado |
-| Vite | Ambiente de desenvolvimento e build |
+| Vite 6 | Ambiente de desenvolvimento e build |
 | Tailwind CSS | Estilização responsiva |
-| React Router v6 | Navegação e proteção de rotas no frontend |
+| React Router v7 | Navegação e proteção de rotas no frontend |
 | Supabase Auth e PostgreSQL | Integração de autenticação e persistência experimental |
 | Open-Meteo | Consulta de previsões meteorológicas |
 | localStorage | Estado da demonstração local |
+
+## Arquitetura
+
+- **Frontend:** React, rotas protegidas e carregamento sob demanda das telas; Context para autenticação e gamificação.
+- **Demonstração:** persistência local versionada, sem sessão real nem gravações remotas.
+- **Integrações experimentais:** serviços de previsão e progresso separados; Supabase Auth, RPCs PostgreSQL e políticas RLS para restringir dados por participante.
 
 ## Executar localmente
 
@@ -99,6 +115,8 @@ npm run preview
 
 Os testes do Node.js verificam a separação de modos de autenticação, a sessão demonstrativa, a limpeza das chaves legadas, a validação de previsões, os cenários meteorológicos, o calendário anual, sequências, marcos e as respostas das RPCs de progresso. Os [testes SQL](supabase/tests/) verificam RLS, permissões, restrições, janela mensal, histórico anual e créditos em banco isolado. Não substituem testes de integração com Supabase e Open-Meteo reais.
 
+Consulte o [relatório de validação e roteiro de publicação](docs/validacao.md) para os resultados, limitações e verificações reproduzíveis.
+
 A pré-visualização local serve para conferir o build; não representa uma implantação pública validada.
 
 ## Estrutura do repositório
@@ -112,6 +130,7 @@ src/
 ├── pages/        # Telas e fluxos do protótipo
 ├── services/     # Integrações meteorológica e de progresso
 └── theme/        # Cores e campanhas mensais
+docs/             # Validação e capturas de tela
 supabase/         # Esquema, migrações, seeds e testes SQL
 fotos/            # Registros do projeto
 ```
@@ -128,7 +147,7 @@ Esses materiais preservam a proposta original; não constituem garantia de que t
 - Validar a consulta Open-Meteo em condições reais de rede e manter a distinção entre previsões e simulações.
 - Validar a migração de integridade e suas políticas RLS em um projeto Supabase isolado; reconciliar históricos legados antes de usá-la em bases existentes.
 - Validar o calendário anual e as RPCs atualizadas com sessões reais e testes concorrentes em ambiente isolado; manter o ranking apenas ilustrativo até existir integração própria.
-- Adicionar testes automatizados e validar uma demonstração pública segura.
+- Automatizar regressões de interface em CI e validar uma demonstração pública segura.
 
 ## Equipe e contribuições
 

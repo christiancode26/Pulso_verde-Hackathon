@@ -100,7 +100,7 @@ export default function Alertas() {
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-8">
       {/* Toast flutuante de pontos e avisos */}
       {toastMessage && (
-        <div role="status" className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
+        <div role="status" className="fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
           <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
           <span className="text-sm font-bold">{toastMessage}</span>
         </div>
@@ -220,15 +220,16 @@ export default function Alertas() {
       </div>
 
       {/* Grid com Plano de Emergência (Checklist) + Lista de Alertas */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
         {/* Lista de Alertas (8 colunas) */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="xl:col-span-8 space-y-6">
           {/* Barra de Filtros */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
             {filters.map((filter) => (
               <button
                 key={filter}
                 onClick={() => setSelectedFilter(filter)}
+                aria-pressed={selectedFilter === filter}
                 className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
                   selectedFilter === filter
                     ? 'bg-gray-900 text-white shadow-sm'
@@ -323,7 +324,7 @@ export default function Alertas() {
         </div>
 
         {/* Coluna Direita (4 colunas): Plano de Emergência Fixo */}
-        <div className="lg:col-span-4 space-y-5">
+        <div className="xl:col-span-4 space-y-5">
           <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm space-y-4 sticky top-6">
             <div className="flex items-center gap-2.5">
               <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">

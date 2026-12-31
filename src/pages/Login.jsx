@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Leaf, Lock, Mail, User, MapPin, Building2, CheckSquare, Square, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Leaf, Lock, Mail, User, MapPin, Building2, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { authMode, isDemoMode, isSupabaseConfigured } from '../lib/supabase'
 import Button from '../components/Button'
@@ -62,7 +62,7 @@ export default function Login() {
         throw new Error('Por favor, informe sua cidade e seu bairro.')
       }
       if (!lgpdConsent) {
-        throw new Error('É necessário aceitar os termos de consentimento LGPD para continuar.')
+        throw new Error('É necessário aceitar o consentimento de teste para continuar.')
       }
 
       const res = await signUp({
@@ -187,12 +187,14 @@ export default function Login() {
         {mode === 'login' ? (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-bold text-gray-700 mb-1.5">
                 E-mail
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-email"
+                  autoComplete="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -204,12 +206,14 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+              <label htmlFor="login-password" className="block text-xs font-bold text-gray-700 mb-1.5">
                 Senha
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="login-password"
+                  autoComplete="current-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -235,12 +239,14 @@ export default function Login() {
           /* Formulário de Cadastro */
           <form onSubmit={handleRegister} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label htmlFor="signup-name" className="block text-xs font-bold text-gray-700 mb-1">
                 Nome completo
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="signup-name"
+                  autoComplete="name"
                   type="text"
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
@@ -252,12 +258,14 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label htmlFor="signup-email" className="block text-xs font-bold text-gray-700 mb-1">
                 E-mail
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="signup-email"
+                  autoComplete="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -269,12 +277,14 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label htmlFor="signup-password" className="block text-xs font-bold text-gray-700 mb-1">
                 Senha
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
+                  id="signup-password"
+                  autoComplete="new-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -287,12 +297,14 @@ export default function Login() {
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label htmlFor="signup-city" className="block text-xs font-bold text-gray-700 mb-1">
                   Cidade
                 </label>
                 <div className="relative">
                   <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                  id="signup-city"
+                  autoComplete="address-level2"
                     type="text"
                     value={cidade}
                     onChange={(e) => setCidade(e.target.value)}
@@ -304,12 +316,14 @@ export default function Login() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label htmlFor="signup-neighborhood" className="block text-xs font-bold text-gray-700 mb-1">
                   Bairro
                 </label>
                 <div className="relative">
                   <MapPin className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                  id="signup-neighborhood"
+                  autoComplete="off"
                     type="text"
                     value={bairro}
                     onChange={(e) => setBairro(e.target.value)}
@@ -321,22 +335,14 @@ export default function Login() {
               </div>
             </div>
 
-            {/* Checkbox LGPD */}
-            <div
-              onClick={() => setLgpdConsent(!lgpdConsent)}
-              className="flex items-start gap-2.5 p-3 rounded-2xl bg-gray-50/80 border border-gray-200/80 cursor-pointer hover:bg-gray-100/60 transition-colors select-none"
-            >
-              <div className="mt-0.5 text-brand-green shrink-0">
-                {lgpdConsent ? (
-                  <CheckSquare className="w-4 h-4 fill-brand-green text-white" />
-                ) : (
-                  <Square className="w-4 h-4 text-gray-400" />
-                )}
-              </div>
-              <p className="text-[11px] leading-tight text-gray-600">
-                Concordo com os Termos e com a coleta de dados de bairro para alertas comunitários conforme a <strong>LGPD</strong>.
-              </p>
-            </div>
+            <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-gray-50 border border-gray-200 cursor-pointer">
+              <input type="checkbox" checked={lgpdConsent} required
+                onChange={event => setLgpdConsent(event.target.checked)}
+                className="mt-0.5 w-4 h-4 shrink-0 accent-emerald-700" />
+              <span className="text-[11px] leading-tight text-gray-600">
+                Concordo em fornecer dados fictícios de nome, cidade e bairro para a persistência neste ambiente de teste.
+              </span>
+            </label>
 
             <Button
               type="submit"

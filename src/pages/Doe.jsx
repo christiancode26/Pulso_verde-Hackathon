@@ -63,7 +63,7 @@ export default function Doe() {
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-6 space-y-6">
       {/* Botão Voltar */}
       <button
-        onClick={() => navigate(-1)}
+        onClick={() => navigate('/perfil')}
         className="inline-flex items-center gap-2 text-xs font-bold text-gray-600 hover:text-gray-900 px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
@@ -146,13 +146,15 @@ export default function Doe() {
               const isSelected = selectedAmount === opt.value && !customAmount
 
               return (
-                <div
+                <button
                   key={opt.value}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => {
                     setSelectedAmount(opt.value)
                     setCustomAmount('')
                   }}
-                  className={`p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
+                  className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
                     isSelected
                       ? 'border-[#EC6FA3] bg-pink-50/20 shadow-sm'
                       : 'border-gray-200/80 bg-white hover:border-gray-300'
@@ -184,14 +186,14 @@ export default function Doe() {
                       {opt.desc}
                     </span>
                   </div>
-                </div>
+                </button>
               )
             })}
           </div>
 
           {/* Input de Outro Valor */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-gray-700 block">
+            <label htmlFor="donation-amount" className="text-xs font-bold text-gray-700 block">
               Outro valor
             </label>
             <div className="relative">
@@ -199,8 +201,10 @@ export default function Doe() {
                 R$
               </span>
               <input
+                id="donation-amount"
                 type="number"
                 min="1"
+                step="0.01"
                 placeholder="0,00"
                 value={customAmount}
                 onChange={(e) => {
