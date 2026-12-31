@@ -8,6 +8,16 @@ A web prototype developed as a team for an academic hackathon on the theme **Sup
 
 **Status:** Hackathon MVP • Portuguese-language interface • Local demonstration
 
+## Visual demo
+
+![Pulso Verde dashboard showing the monthly campaign, missions and progress](docs/screenshots/dashboard.jpg)
+
+| Annual calendar | Mobile alerts |
+|---|---|
+| [![Campaign calendar](docs/screenshots/calendario.jpg)](docs/screenshots/calendario.jpg) | <a href="docs/screenshots/mobile-alertas.jpg"><img src="docs/screenshots/mobile-alertas.jpg" alt="Fictional weather scenarios on mobile" width="200"></a> |
+
+Screenshots of the locally running application with fictional data and a controlled date in April 2026. The alert screen explicitly shows a simulation. There is no validated public demo; follow the setup instructions below.
+
 ## About the project
 
 Pulso Verde brings together monthly missions, awareness campaigns, points and community interaction screens in a mobile-first interface. The MVP explores recognizing community participation with digital badges and recycled-material bracelets.
@@ -48,12 +58,18 @@ Technical API references: [Weather forecast](https://open-meteo.com/en/docs) and
 | Technology | Purpose |
 |---|---|
 | JavaScript and React 18 | Interface, components and state management |
-| Vite | Development environment and build |
+| Vite 6 | Development environment and build |
 | Tailwind CSS | Responsive styling |
-| React Router v6 | Navigation and frontend route guards |
+| React Router v7 | Navigation and frontend route guards |
 | Supabase Auth and PostgreSQL | Experimental authentication and persistence integration |
 | Open-Meteo | Weather forecasts |
 | localStorage | Local demo state |
+
+## Architecture
+
+- **Frontend:** React, protected routes and on-demand page loading; Context for authentication and gamification.
+- **Demo:** versioned local persistence, with no real session or remote writes.
+- **Experimental integrations:** separate weather and progress services; Supabase Auth, PostgreSQL RPCs and RLS policies for participant-level data access.
 
 ## Getting started
 
@@ -99,6 +115,8 @@ npm run preview
 
 Node.js tests cover authentication mode separation, demo sessions, legacy-key cleanup, forecast validation, weather scenarios, the annual calendar, streaks, milestones, and progress RPC responses. The [SQL tests](supabase/tests/) check RLS, privileges, constraints, monthly availability, annual history and awards in an isolated database. They do not replace integration testing against live Supabase and Open-Meteo services.
 
+See the [validation report and deployment checklist (Portuguese)](docs/validacao.md) for results, limitations and reproducible checks.
+
 Local preview is intended to check the build; it does not represent a validated public deployment.
 
 ## Repository structure
@@ -112,6 +130,7 @@ src/
 ├── pages/        # Prototype screens and flows
 ├── services/     # Weather and progress integrations
 └── theme/        # Monthly colors and campaigns
+docs/             # Validation and screenshots
 supabase/         # Schema, migrations, seeds and SQL tests
 fotos/            # Project records
 ```
@@ -128,7 +147,7 @@ These materials preserve the original concept; they do not imply that all requir
 - Validate Open-Meteo requests under real network conditions and maintain the separation of forecasts and simulations.
 - Validate the integrity migration and RLS policies in an isolated Supabase project; reconcile legacy history before using it in existing databases.
 - Validate the annual calendar and updated RPCs with real sessions and concurrent tests in an isolated environment; keep the ranking illustrative until it has a dedicated integration.
-- Add automated tests and validate a safe public demonstration.
+- Automate browser regressions in CI and validate a safe public demonstration.
 
 ## Team and contributions
 

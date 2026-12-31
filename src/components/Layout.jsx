@@ -23,9 +23,9 @@ export default function Layout() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#F5F7F6] text-[#1F2933] flex flex-col sm:flex-row">
-      {/* Desktop Sidebar (oculta no mobile, visível sm+) */}
-      <aside className="hidden sm:flex flex-col w-64 bg-white border-r border-gray-100 p-6 sticky top-0 h-screen justify-between shrink-0">
+    <div className="min-h-screen bg-[#F5F7F6] text-[#1F2933] flex flex-col lg:flex-row">
+      {/* Desktop Sidebar (oculta no mobile, visível lg+) */}
+      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-gray-100 p-6 sticky top-0 h-screen justify-between shrink-0">
         <div>
           {/* Logo */}
           <div className="flex items-center gap-2.5 mb-8">
@@ -38,7 +38,7 @@ export default function Layout() {
           </div>
 
           {/* Links de navegação desktop */}
-          <nav className="space-y-1.5">
+          <nav aria-label="Navegação principal" className="space-y-1.5">
             {desktopNavItems.map((item) => {
               const Icon = item.icon
               return (
@@ -67,18 +67,18 @@ export default function Layout() {
             <Leaf className="w-4 h-4" />
           </div>
           <h4 className="text-xs font-bold text-gray-800">Seu impacto cresce aqui.</h4>
-          <p className="text-[11px] text-gray-500 mb-3">Apoie projetos perto de você.</p>
+          <p className="text-[11px] text-gray-500 mb-3">Explore a proposta de doação sem pagamento real.</p>
           <NavLink
             to="/doe"
             className="block text-center w-full py-2 bg-[#153B2D] hover:bg-[#0e2a20] text-white text-xs font-bold rounded-2xl transition-all"
           >
-            Doe agora
+            Simular doação
           </NavLink>
         </div>
       </aside>
 
       {/* Conteúdo Principal */}
-      <main className="flex-1 min-w-0 pb-20 sm:pb-6 overflow-y-auto">
+      <main id="conteudo" className="flex-1 min-w-0 pb-24 lg:pb-6 overflow-y-auto">
         {isDemoMode && (
           <p className="px-4 py-2 text-center text-xs font-semibold text-emerald-900 bg-emerald-100">
             Modo demonstração · Use somente dados fictícios.
@@ -88,7 +88,7 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      {/* Barra de Navegação Inferior (Mobile-first, oculta sm+) */}
+      {/* Barra de Navegação Inferior (Mobile-first, oculta lg+) */}
       <BottomNav />
     </div>
   )

@@ -51,16 +51,16 @@ export default function Home() {
       {missionError && <p role="alert" className="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{missionError}</p>}
       {/* Toast de Notificação de Pontos */}
       {toastMessage && (
-        <div role="status" className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
+        <div role="status" className="fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 bg-[#153B2D] text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
           <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
           <span className="text-sm font-bold">{toastMessage}</span>
         </div>
       )}
 
       {/* Grid Principal: Conteúdo Central + Coluna Lateral Direita (Desktop) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
         {/* Coluna Principal (8 colunas no Desktop) */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="xl:col-span-8 space-y-6">
           {/* Cabeçalho da Home */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -267,7 +267,7 @@ export default function Home() {
         </div>
 
         {/* Coluna Lateral Direita (4 colunas no Desktop - Cards do Figma) */}
-        <div className="lg:col-span-4 space-y-5">
+        <div className="xl:col-span-4 space-y-5">
           <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3">
             <div className="flex items-center gap-3">
               <Award className="w-6 h-6 text-emerald-700" />

@@ -1,10 +1,6 @@
 import React, { useState } from 'react'
 import {
-  Users,
-  Camera,
-  MapPin,
   Heart,
-  MessageCircle,
   ShieldCheck,
   Send,
   Leaf,
@@ -15,7 +11,6 @@ import Button from '../components/Button'
 
 export default function Feed() {
   const { addPoints, isDemoMode } = useAuth()
-  const [filter, setFilter] = useState('Para você')
   const [postText, setPostText] = useState('')
   const [toastMessage, setToastMessage] = useState(null)
 
@@ -27,7 +22,6 @@ export default function Feed() {
       time: 'Há 18 min',
       bairro: 'Vila Mariana',
       text: 'Plantamos uma muda de ipê na praça da Rua França Pinto! Obrigada a todo mundo que ajudou. Daqui a pouco teremos mais sombra por aqui.',
-      imageUrl: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=800&q=80',
       actionType: 'Ação ambiental',
       actionDesc: 'Plantio e cuidado de área verde',
       points: 20,
@@ -107,7 +101,7 @@ export default function Feed() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
+        <div role="status" className="fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
           <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
           <span className="text-sm font-bold">{toastMessage}</span>
         </div>
@@ -125,10 +119,7 @@ export default function Feed() {
           </h1>
         </div>
 
-        <button className="flex items-center gap-2 px-4 py-2 bg-white rounded-2xl border border-gray-200 text-xs font-bold text-gray-700 shadow-sm hover:bg-gray-50 transition-colors">
-          <Users className="w-4 h-4 text-emerald-600" />
-          <span>Meus vizinhos</span>
-        </button>
+
       </div>
 
       {/* Caixa de Criação de Post */}
@@ -143,29 +134,16 @@ export default function Feed() {
           <input
             type="text"
             placeholder="Compartilhe uma ação com o bairro..."
+            aria-label="Texto da publicação fictícia"
+            maxLength={500}
             value={postText}
             onChange={(e) => setPostText(e.target.value)}
-            className="flex-1 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-xs sm:text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EC6FA3]/30 focus:border-[#EC6FA3]"
+            className="flex-1 min-w-0 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-xs sm:text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EC6FA3]/30 focus:border-[#EC6FA3]"
           />
         </div>
 
         <div className="flex items-center justify-between pt-1">
-          <div className="flex items-center gap-2 text-gray-400">
-            <button
-              type="button"
-              className="p-2 hover:bg-gray-100 rounded-xl text-emerald-600 transition-colors"
-              title="Anexar foto"
-            >
-              <Camera className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              className="p-2 hover:bg-gray-100 rounded-xl text-orange-500 transition-colors"
-              title="Marcar localização"
-            >
-              <MapPin className="w-5 h-5" />
-            </button>
-          </div>
+          <span className="text-xs text-gray-500">Somente texto fictício</span>
 
           <Button
             type="submit"
@@ -178,23 +156,6 @@ export default function Feed() {
           </Button>
         </div>
       </form>
-
-      {/* Filtros em Pílula */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {['Para você', 'Mais recentes', 'Pontos de risco'].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all ${
-              filter === f
-                ? 'bg-[#EC6FA3] text-white shadow-sm'
-                : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            {f}
-          </button>
-        ))}
-      </div>
 
       {/* Lista de Postagens */}
       <div className="space-y-6">
@@ -223,7 +184,7 @@ export default function Feed() {
             </div>
 
             {/* Texto do Post */}
-            <p className="px-5 text-xs sm:text-sm text-gray-700 leading-relaxed pb-3">
+            <p className="px-5 text-xs sm:text-sm text-gray-700 leading-relaxed pb-3 break-words">
               {post.text}
             </p>
 
@@ -268,6 +229,7 @@ export default function Feed() {
             <div className="p-3 px-5 flex items-center justify-around gap-2">
               <button
                 onClick={() => handleLike(post.id)}
+                aria-pressed={post.isLiked}
                 className={`flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-colors ${
                   post.isLiked
                     ? 'text-pink-600 bg-pink-50'
@@ -280,10 +242,7 @@ export default function Feed() {
                 <span>Curtir</span>
               </button>
 
-              <button className="flex items-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-colors">
-                <MessageCircle className="w-4 h-4" />
-                <span>Comentar</span>
-              </button>
+
 
               <button
                 onClick={() => handleConfirmAction(post.id)}
