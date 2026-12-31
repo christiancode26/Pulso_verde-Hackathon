@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext'
 import Button from '../components/Button'
 
 export default function Feed() {
-  const { profile, addPoints } = useAuth()
+  const { addPoints, isDemoMode } = useAuth()
   const [filter, setFilter] = useState('Para você')
   const [postText, setPostText] = useState('')
   const [toastMessage, setToastMessage] = useState(null)
@@ -59,10 +59,10 @@ export default function Feed() {
 
     const newPost = {
       id: Date.now(),
-      author: profile?.nome || 'Lucas Mendes',
+      author: 'Lucas Mendes (exemplo)',
       initials: 'LM',
       time: 'Agora mesmo',
-      bairro: profile?.bairro || 'Vila Mariana',
+      bairro: 'Vila Mariana (exemplo)',
       text: postText.trim(),
       actionType: 'Ação comunitária',
       actionDesc: 'Mobilização pelo bairro',
@@ -75,8 +75,8 @@ export default function Feed() {
 
     setPosts([newPost, ...posts])
     setPostText('')
-    addPoints(10)
-    setToastMessage('🎉 Ação compartilhada com o seu bairro! +10 pontos')
+    if (isDemoMode) addPoints(10)
+    setToastMessage(isDemoMode ? 'Publicação simulada. +10 pontos fictícios.' : 'Publicação simulada, sem pontos ou envio.')
     setTimeout(() => setToastMessage(null), 3500)
   }
 
@@ -96,17 +96,11 @@ export default function Feed() {
   }
 
   const handleConfirmAction = (id) => {
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.id === id && !p.confirmed) {
-          addPoints(5)
-          setToastMessage('🛡 Você confirmou esta ação como vizinho(a)! +5 pontos de validação comunitária.')
-          setTimeout(() => setToastMessage(null), 3500)
-          return { ...p, confirmed: true }
-        }
-        return p
-      })
-    )
+    if (!posts.some(post => post.id === id && !post.confirmed)) return
+    setPosts(prev => prev.map(post => post.id === id ? { ...post, confirmed: true } : post))
+    if (isDemoMode) addPoints(5)
+    setToastMessage(isDemoMode ? 'Confirmação simulada. +5 pontos fictícios.' : 'Confirmação simulada, sem pontos ou envio.')
+    setTimeout(() => setToastMessage(null), 3500)
   }
 
   return (
@@ -119,11 +113,12 @@ export default function Feed() {
         </div>
       )}
 
+      <p className="p-3 bg-amber-50 rounded-xl text-xs text-amber-900">Feed ilustrativo e local. Use dados fictícios; nenhuma publicação ou confirmação é enviada. {isDemoMode ? 'Pontos fictícios.' : 'Não concede pontos na conta.'}</p>
       {/* Topo do Feed */}
       <div className="flex items-center justify-between">
         <div>
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 block">
-            {profile?.bairro?.toUpperCase() || 'VILA MARIANA'}
+            {'VILA MARIANA (EXEMPLO)'}
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
             Comunidade em ação
@@ -259,7 +254,7 @@ export default function Feed() {
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FEF9C3] text-[#854D0E] border border-[#FEF08A]">
-                ⚡ +{post.points} pts
+                {isDemoMode ? `⚡ +${post.points} pts fictícios` : 'Exemplo de ação'}
               </span>
             </div>
 

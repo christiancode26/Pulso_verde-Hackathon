@@ -142,6 +142,7 @@ export default function Perfil() {
         </div>
       </div>
 
+      <p className="text-xs text-gray-500">Emblemas e pulseiras abaixo são exemplos ilustrativos, não conquistas confirmadas da conta.</p>
       {/* Grid: Conquistas (Emblemas) + Recompensas (Pulseiras) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Card Conquistas — Emblemas Mensais */}
@@ -268,7 +269,7 @@ export default function Perfil() {
               Apoie um projeto ambiental
             </h3>
             <p className="text-xs text-emerald-100/80 mt-0.5">
-              Cada doação se transforma em uma ação transparente.
+              Explore a simulação de doação, sem pagamento real.
             </p>
           </div>
         </div>

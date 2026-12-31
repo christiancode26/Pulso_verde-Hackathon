@@ -1,6 +1,6 @@
 -- Pulso Verde — Seed SQL para Supabase (Seção 4 do CONTEXT.md)
 -- Inserção das 24 missões oficiais do calendário anual
--- Execute no SQL Editor do Supabase logo após executar o schema.sql.
+-- Execute após schema.sql e migrations/20261231_harden_integrity.sql, como administrador do ambiente de teste.
 
 INSERT INTO public.missions (id, mes, numero, titulo, descricao, eixo, pontos) VALUES
 -- Mês 1 - Janeiro (Saúde Mental - Eixo A)

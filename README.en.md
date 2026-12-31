@@ -16,7 +16,7 @@ Pulso Verde brings together monthly missions, awareness campaigns, points and co
 
 | Feature | Prototype implementation |
 |---|---|
-| Missions and gamification | Mission completion, points, monthly bonuses and progress; local persistence and partial Supabase integration. |
+| Missions and gamification | Mission completion, points, monthly bonuses and progress; local demo persistence and self-reported completion via RPC in the experimental Supabase integration. |
 | Calendar and achievements | Twelve campaigns, badges and recognition milestones. Illustrative data is used, with October fixed as the reference month in some screens. |
 | Profile | Participant information, points and achievements. |
 | Weather alerts | City-based indicative forecasts from Open-Meteo and fictional scenarios in separate modes, with experimental rules and explicit provenance. |
@@ -73,11 +73,13 @@ Local mode does not provide real authentication and displays no login, registrat
 
 ### Supabase integration (experimental)
 
-The [`.env.example`](.env.example) file documents `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [`supabase/`](supabase/) directory contains the [SQL schema](supabase/schema.sql) and [seed data](supabase/seed.sql).
+The [`.env.example`](.env.example) file documents `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [Supabase guide](supabase/README.md) explains isolated setup: [SQL schema](supabase/schema.sql) → [integrity migration](supabase/migrations/20261231_harden_integrity.sql) → [seed data](supabase/seed.sql).
 
 Incomplete or invalid settings block entry instead of falling back to demo mode. With Supabase configured, only a session issued by the SDK grants route access. Registration requiring confirmation does not sign in the user until they enter with their account.
 
-If exploring the integration, use only an isolated test environment with fictional data and a public client key. Never put service keys or secrets in `VITE_*` variables. Authentication, database access policies and scoring integrity require review before deployment with real users.
+If exploring the integration, use only an isolated test environment with fictional data and a public client key. Never put service keys or secrets in `VITE_*` variables. The migration revokes direct client writes, restricts access to personal records to their owner using RLS, and calculates points, bonuses and streaks in the database. It does not verify physical actions. Feed, donation and claim flows remain illustrative and do not write data. The mission catalog is still single-cycle, with no annual renewal.
+
+**Do not apply the migration directly to an existing database:** unreconciled progress history, accounts without profiles, duplicates and custom policies cause it to stop. Back up and review data before adopting it. Integration must be validated in a Supabase test environment before deployment with real users.
 
 ### Build and preview
 
@@ -87,7 +89,7 @@ npm run build
 npm run preview
 ```
 
-Node.js tests cover authentication mode separation, demo sessions, legacy-key cleanup, forecast validation and weather scenarios. They do not replace integration testing against live Supabase and Open-Meteo services.
+Node.js tests cover authentication mode separation, demo sessions, legacy-key cleanup, forecast validation weather scenarios, and progress RPC responses. The [SQL test](supabase/tests/integrity.sql) checks policies, privileges, constraints and awards in an isolated database. They do not replace integration testing against live Supabase and Open-Meteo services.
 
 Local preview is intended to check the build; it does not represent a validated public deployment.
 
@@ -100,9 +102,9 @@ src/
 ├── data/         # Mission catalog and simulated alerts
 ├── lib/          # Supabase client
 ├── pages/        # Prototype screens and flows
-├── services/     # Weather integration
+├── services/     # Weather and progress integrations
 └── theme/        # Monthly colors and campaigns
-supabase/         # SQL schema and seed data
+supabase/         # Schema, migration, seeds and SQL tests
 fotos/            # Project records
 ```
 
@@ -116,7 +118,7 @@ These materials preserve the original concept; they do not imply that all requir
 
 - Validate authentication in a Supabase test environment (including email confirmation and OAuth), following separation of demo entry and real sessions.
 - Validate Open-Meteo requests under real network conditions and maintain the separation of forecasts and simulations.
-- Review Supabase access policies, scoring integrity and persistence.
+- Validate the integrity migration and RLS policies in an isolated Supabase project; reconcile legacy history before using it in existing databases.
 - Replace fixed calendar references with date- and user-based progress.
 - Add automated tests and validate a safe public demonstration.
 
