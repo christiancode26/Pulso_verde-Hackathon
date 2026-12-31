@@ -2,12 +2,12 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Leaf, Lock, Mail, User, MapPin, Building2, CheckSquare, Square, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { isSupabaseConfigured } from '../lib/supabase'
+import { authMode, isDemoMode, isSupabaseConfigured } from '../lib/supabase'
 import Button from '../components/Button'
 
 export default function Login() {
   const navigate = useNavigate()
-  const { signInWithPassword, signUp, signInWithGoogle } = useAuth()
+  const { signInWithPassword, signUp, signInWithGoogle, enterDemo, authNotice } = useAuth()
 
   const [mode, setMode] = useState('login') // 'login' | 'register'
   const [loading, setLoading] = useState(false)
@@ -36,7 +36,6 @@ export default function Login() {
       await signInWithPassword(email, password)
       navigate('/home')
     } catch (err) {
-      console.error(err)
       setErrorMessage(err.message || 'Erro ao entrar. Verifique os dados informados.')
     } finally {
       setLoading(false)
@@ -75,14 +74,12 @@ export default function Login() {
         consentimento_lgpd: lgpdConsent,
       })
 
-      if (res?.user && !res?.session) {
-        setSuccessMessage('Conta criada com sucesso! Por favor, verifique a confirmação no seu e-mail.')
+      if (res?.session) {
+        navigate('/home')
       } else {
-        setSuccessMessage('Conta criada com sucesso! Redirecionando...')
-        setTimeout(() => navigate('/home'), 1200)
+        setSuccessMessage('Verifique seu e-mail para confirmar o cadastro e depois entre na sua conta.')
       }
     } catch (err) {
-      console.error(err)
       setErrorMessage(err.message || 'Erro ao criar conta. Tente novamente.')
     } finally {
       setLoading(false)
@@ -95,8 +92,8 @@ export default function Login() {
     try {
       await signInWithGoogle()
     } catch (err) {
-      console.error(err)
       setErrorMessage(err.message || 'Erro ao autenticar com o Google.')
+    } finally {
       setLoading(false)
     }
   }
@@ -118,38 +115,22 @@ export default function Login() {
           </p>
         </div>
 
-        {/* Banner com botão de login de demonstração rápido */}
-        <div className="mb-5 p-3.5 bg-emerald-50/80 border border-emerald-200 rounded-2xl text-xs text-emerald-900 leading-relaxed">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="font-extrabold flex items-center gap-1.5 text-brand-green">
-              <span>🌱</span> Login com E-mail e Senha
-            </span>
-            <span className="text-[10px] bg-emerald-200/60 px-2 py-0.5 rounded-full font-bold">
-              {isSupabaseConfigured ? 'Supabase Conectado' : 'Modo Demonstração'}
-            </span>
+        {isDemoMode && (
+          <div className="mb-5 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-900 leading-relaxed space-y-3">
+            <p className="font-extrabold text-brand-green">Modo demonstração</p>
+            <p>Explore o protótipo com um perfil fictício, sem cadastro ou senha. Não informe dados pessoais reais.</p>
+            <Button variant="brand" fullWidth onClick={() => { enterDemo(); navigate('/home') }}>
+              Entrar como Lucas Mendes (Demonstração)
+            </Button>
           </div>
-          <p className="text-[11px] text-emerald-800/80 mb-2.5">
-            Você pode digitar seu e-mail e senha abaixo ou acessar instantaneamente com um clique:
+        )}
+        {authMode === 'configuration-error' && (
+          <p role="alert" className="p-4 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700">
+            Configuração do Supabase incompleta ou inválida. Revise as variáveis de ambiente antes de acessar o aplicativo.
           </p>
-          <button
-            type="button"
-            onClick={async () => {
-              setLoading(true)
-              try {
-                await signInWithPassword('lucas@pulsoverde.org', '123456')
-                navigate('/home')
-              } catch {
-                navigate('/home')
-              } finally {
-                setLoading(false)
-              }
-            }}
-            className="w-full py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-2"
-          >
-            <span>Entrar como Lucas Mendes (Demonstração) &rarr;</span>
-          </button>
-        </div>
-
+        )}
+        {isSupabaseConfigured && (<>
+          <p className="mb-4 text-xs text-gray-600">Autenticação Supabase — ambiente experimental. Utilize somente dados de teste.</p>
         {/* Alternador de Abas (Entrar / Cadastrar) */}
         <div className="flex bg-gray-100 p-1 rounded-2xl mb-6">
           <button
@@ -185,15 +166,18 @@ export default function Login() {
         </div>
 
         {/* Mensagens de Feedback */}
+        {authNotice && (
+          <p role="alert" className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">{authNotice}</p>
+        )}
         {errorMessage && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
+          <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {successMessage && (
-          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
+          <div role="status" className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0 text-brand-green mt-0.5" />
             <span>{successMessage}</span>
           </div>
@@ -404,6 +388,7 @@ export default function Login() {
           </svg>
           <span>Continuar com o Google</span>
         </button>
+        </>)}
       </div>
     </div>
   )

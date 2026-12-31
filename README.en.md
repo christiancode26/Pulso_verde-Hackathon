@@ -20,7 +20,7 @@ Pulso Verde brings together monthly missions, awareness campaigns, points and co
 | Calendar and achievements | Twelve campaigns, badges and recognition milestones. Illustrative data is used, with October fixed as the reference month in some screens. |
 | Profile | Participant information, points and achievements. |
 | Weather alerts | City-based forecasts from Open-Meteo, experimental risk rules and simulated data. |
-| Authentication | Local demo entry and Supabase Auth integration (email and Google), subject to configuration and review before real use. |
+| Authentication | Credential-free demo entry and Supabase Auth (email and Google) in separate environments; experimental integration. |
 | Feed and neighborhood ranking | Simulated posting, action confirmation and neighborhood rankings. |
 | Donations and bracelet claims | Interface demonstrations only; no actual payments, shipments or receipts. |
 
@@ -60,20 +60,25 @@ Open the address shown by Vite (usually `http://localhost:5173`).
 2. On the login screen, select **Entrar como Lucas Mendes (Demonstração)**.
 3. Explore the navigation, missions, calendar and other flows with fictional data.
 
-Local mode does not provide real authentication. Do not use the registration form to store personal credentials.
+Local mode does not provide real authentication and displays no login, registration or Google forms. Only the demo marker and fictional progress are stored. This update removes legacy local registration, session, profile and mission keys; previous demo progress will reset. Supabase data is not deleted.
 
 ### Supabase integration (experimental)
 
 The [`.env.example`](.env.example) file documents `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [`supabase/`](supabase/) directory contains the [SQL schema](supabase/schema.sql) and [seed data](supabase/seed.sql).
+
+Incomplete or invalid settings block entry instead of falling back to demo mode. With Supabase configured, only a session issued by the SDK grants route access. Registration requiring confirmation does not sign in the user until they enter with their account.
 
 If exploring the integration, use only an isolated test environment with fictional data and a public client key. Never put service keys or secrets in `VITE_*` variables. Authentication, database access policies and scoring integrity require review before deployment with real users.
 
 ### Build and preview
 
 ```bash
+npm test
 npm run build
 npm run preview
 ```
+
+Node.js tests cover mode separation, the demo marker, legacy-key cleanup and session object requirements. They do not replace integration testing against a Supabase test environment.
 
 Local preview is intended to check the build; it does not represent a validated public deployment.
 
@@ -100,7 +105,7 @@ These materials preserve the original concept; they do not imply that all requir
 
 ## Technical roadmap
 
-- Separate demo entry from real authentication and review local data storage.
+- Validate authentication in a Supabase test environment (including email confirmation and OAuth), following separation of demo entry and real sessions.
 - Visually distinguish API forecasts from simulated scenarios.
 - Review Supabase access policies, scoring integrity and persistence.
 - Replace fixed calendar references with date- and user-based progress.

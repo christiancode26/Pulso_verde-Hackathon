@@ -2,9 +2,11 @@ import React from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { Leaf, Home, Calendar, AlertTriangle, Trophy, User, MessageSquareHeart } from 'lucide-react'
 import BottomNav from './BottomNav'
+import { useAuth } from '../context/AuthContext'
 
 export default function Layout() {
   const location = useLocation()
+  const { isDemoMode } = useAuth()
   const isLoginPage = location.pathname === '/login'
 
   if (isLoginPage) {
@@ -77,6 +79,11 @@ export default function Layout() {
 
       {/* Conteúdo Principal */}
       <main className="flex-1 min-w-0 pb-20 sm:pb-6 overflow-y-auto">
+        {isDemoMode && (
+          <p className="px-4 py-2 text-center text-xs font-semibold text-emerald-900 bg-emerald-100">
+            Modo demonstração · Use somente dados fictícios.
+          </p>
+        )}
         <Outlet />
       </main>
 

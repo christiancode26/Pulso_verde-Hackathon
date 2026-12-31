@@ -72,11 +72,11 @@ export default function Home() {
             <div className="flex items-center gap-2.5">
               <div className="flex items-center gap-1.5 px-3.5 py-2 bg-white rounded-2xl border border-gray-100 shadow-sm text-xs font-bold text-gray-700">
                 <Flame className="w-4 h-4 text-orange-500 fill-orange-500" />
-                <span>{profile?.streak || 7} dias</span>
+                <span>{profile?.streak ?? 0} dias</span>
               </div>
               <div className="flex items-center gap-1.5 px-3.5 py-2 bg-white rounded-2xl border border-gray-100 shadow-sm text-xs font-bold text-gray-700">
                 <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
-                <span>{profile?.pontos || 380} pontos</span>
+                <span>{profile?.pontos ?? 0} pontos</span>
               </div>
             </div>
           </div>

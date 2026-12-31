@@ -21,6 +21,12 @@ export default function Perfil() {
   const navigate = useNavigate()
   const { profile, signOut, user } = useAuth()
   const [isEditing, setIsEditing] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
+
+  const handleLogout = async () => {
+    setLogoutError('')
+    try { await signOut() } catch { setLogoutError('Não foi possível sair. Tente novamente.') }
+  }
 
   const initials = profile?.nome
     ? profile.nome
@@ -43,7 +49,7 @@ export default function Perfil() {
 
           <div className="space-y-1">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
-              {profile?.nivel || 'GUARDIÃO DA GOTA'} • NÍVEL {profile?.nivelNumero || 4}
+              {profile?.nivel || 'GUARDIÃO DA GOTA'} • NÍVEL {profile?.nivelNumero ?? 0}
             </span>
             <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
               {profile?.nome || 'Lucas Mendes'}
@@ -69,7 +75,7 @@ export default function Perfil() {
 
           {user && (
             <button
-              onClick={signOut}
+              onClick={handleLogout}
               title="Sair da conta"
               className="p-2.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-2xl border border-gray-200 transition-colors"
             >
@@ -78,6 +84,8 @@ export default function Perfil() {
           )}
         </div>
       </div>
+
+      {logoutError && <p role="alert" className="text-sm text-red-700">{logoutError}</p>}
 
       {/* Grid de 4 Estatísticas Rápidas (Estilo Figma) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -88,7 +96,7 @@ export default function Perfil() {
           </div>
           <div>
             <span className="text-xl font-black text-gray-900 block leading-tight">
-              {profile?.pontos || 380}
+              {profile?.pontos ?? 0}
             </span>
             <span className="text-xs text-gray-400 font-semibold">pontos</span>
           </div>
@@ -101,7 +109,7 @@ export default function Perfil() {
           </div>
           <div>
             <span className="text-xl font-black text-gray-900 block leading-tight">
-              {profile?.streak || 7} dias
+              {profile?.streak ?? 0} dias
             </span>
             <span className="text-xs text-gray-400 font-semibold">sequência</span>
           </div>
@@ -114,7 +122,7 @@ export default function Perfil() {
           </div>
           <div>
             <span className="text-xl font-black text-gray-900 block leading-tight">
-              {profile?.acoesFeitas || 28}
+              {profile?.acoesFeitas ?? 0}
             </span>
             <span className="text-xs text-gray-400 font-semibold">ações feitas</span>
           </div>
@@ -127,7 +135,7 @@ export default function Perfil() {
           </div>
           <div>
             <span className="text-xl font-black text-gray-900 block leading-tight">
-              {profile?.vizinhos || 12}
+              {profile?.vizinhos ?? 0}
             </span>
             <span className="text-xs text-gray-400 font-semibold">vizinhos</span>
           </div>

@@ -20,7 +20,7 @@ O Pulso Verde reúne missões mensais, campanhas de conscientização, pontuaç�
 | Calendário e conquistas | Interface com 12 campanhas, emblemas e marcos de reconhecimento. A apresentação usa dados ilustrativos e mantém outubro como mês de referência em algumas telas. |
 | Perfil | Visualização de pontuação, conquistas e informações do participante. |
 | Alertas meteorológicos | Consulta de previsão por cidade via Open-Meteo, regras experimentais de risco e uso de dados simulados. |
-| Autenticação | Entrada demonstrativa local e integração com Supabase Auth (e-mail e Google), dependente de configuração e revisão antes de uso real. |
+| Autenticação | Entrada demonstrativa sem credenciais e autenticação Supabase Auth (e-mail e Google) em ambientes separados; integração experimental. |
 | Feed e ranking | Fluxos simulados de publicação, confirmação de ações e classificação de bairros. |
 | Doações e resgate de pulseiras | Demonstração de interface; não realiza pagamentos, envios ou emissão de comprovantes reais. |
 
@@ -60,20 +60,25 @@ Abra o endereço exibido pelo Vite (normalmente `http://localhost:5173`).
 2. Na tela inicial, selecione **Entrar como Lucas Mendes (Demonstração)**.
 3. Explore a navegação, as missões, o calendário e os demais fluxos com dados fictícios.
 
-O modo local não oferece autenticação real. Não use o formulário de cadastro para armazenar credenciais pessoais.
+O modo local não oferece autenticação real e não apresenta formulários de login, cadastro ou Google. Apenas o marcador da demonstração e o progresso fictício são armazenados. A atualização remove as antigas chaves locais de cadastro, sessão, perfil e missões; o progresso demonstrativo anterior será reiniciado. Dados do Supabase não são excluídos.
 
 ### Integração com Supabase (experimental)
 
 O arquivo [`.env.example`](.env.example) documenta as variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. O diretório [`supabase/`](supabase/) contém o [esquema SQL](supabase/schema.sql) e os [dados iniciais](supabase/seed.sql).
+
+Variáveis incompletas ou inválidas bloqueiam a entrada, sem recorrer à demonstração. Com o Supabase configurado, apenas uma sessão emitida pelo SDK libera as rotas. Um cadastro que exige confirmação não inicia sessão até o usuário entrar com sua conta.
 
 Caso a integração seja estudada, utilize somente um ambiente de teste isolado, com dados fictícios e uma chave pública do cliente. Nunca coloque uma chave de serviço ou segredos em variáveis `VITE_*`. A autenticação, as políticas de acesso ao banco e a integridade da pontuação precisam de revisão antes de qualquer publicação com usuários reais.
 
 ### Build e pré-visualização
 
 ```bash
+npm test
 npm run build
 npm run preview
 ```
+
+Os testes do Node.js verificam a separação de modos, o marcador demonstrativo, a limpeza das chaves legadas e os requisitos do objeto de sessão. Não substituem testes de integração com um Supabase de teste.
 
 A pré-visualização local serve para conferir o build; não representa uma implantação pública validada.
 
@@ -100,7 +105,7 @@ Esses materiais preservam a proposta original; não constituem garantia de que t
 
 ## Próximos passos técnicos
 
-- Separar a entrada demonstrativa da autenticação real e revisar o armazenamento local de dados.
+- Validar a autenticação em um ambiente Supabase de teste (incluindo confirmação de e-mail e OAuth), após separar a entrada demonstrativa da sessão real.
 - Distinguir visualmente previsões obtidas da API e cenários simulados.
 - Revisar as políticas de acesso do Supabase, a integridade da pontuação e a persistência.
 - Substituir referências de calendário fixas por progresso baseado em data e estado do usuário.
