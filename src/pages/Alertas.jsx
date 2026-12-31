@@ -1,31 +1,42 @@
 import React, { useState, useEffect } from 'react'
 import {
-  AlertTriangle,
   PhoneCall,
   CheckSquare,
   Square,
   Share2,
-  CloudRain,
-  Flame,
-  Droplets,
   ShieldAlert,
   Sparkles,
   RefreshCw,
-  ExternalLink,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { fetchLiveWeatherAlerts, MOCK_ALERTS } from '../services/weatherService'
+import { fetchWeatherForecast, buildAlertShareText } from '../services/weatherService'
+import { getSimulatedAlerts } from '../data/alerts'
 import Badge from '../components/Badge'
 import Button from '../components/Button'
 
 export default function Alertas() {
-  const { profile, addPoints } = useAuth()
-  const [alerts, setAlerts] = useState(MOCK_ALERTS)
-  const [isLive, setIsLive] = useState(false)
-  const [loadingWeather, setLoadingWeather] = useState(false)
+  const { profile, addPoints, isDemoMode } = useAuth()
+  const initialCity = profile?.cidade === 'Não informada' ? '' : profile?.cidade || ''
+  const [city, setCity] = useState(initialCity)
+  const [cityDraft, setCityDraft] = useState(initialCity)
+  const [mode, setMode] = useState('forecast')
+  const [refresh, setRefresh] = useState(0)
+  const [forecast, setForecast] = useState(null)
   const [selectedFilter, setSelectedFilter] = useState('Todos')
   const [toastMessage, setToastMessage] = useState(null)
-  const [demoScenario, setDemoScenario] = useState('normal') // 'normal' | 'calor' | 'chuva' | 'seca'
+  const [completedSimulations, setCompletedSimulations] = useState([])
+
+  const isSimulation = mode !== 'forecast'
+  const currentForecast = forecast?.query === city && forecast?.refresh === refresh ? forecast.result : null
+  const loadingWeather = !isSimulation && !currentForecast
+  const alerts = isSimulation ? getSimulatedAlerts(mode) : currentForecast?.alerts || []
+  const unavailableMessages = {
+    'missing-city': 'Informe uma cidade brasileira para consultar previsões.',
+    'city-not-found': 'Não encontramos uma localidade brasileira correspondente à cidade informada.',
+    'ambiguous-city': 'Há mais de uma localidade com esse nome. A previsão não foi selecionada automaticamente. Informe cidade e estado no campo de consulta.',
+    'invalid-forecast': 'A previsão retornou dados incompletos ou inválidos.',
+    'request-failed': 'Não foi possível consultar o Open-Meteo. Tente novamente.',
+  }
 
   // Checklist interativo do Plano de Emergência (Seção 5)
   const [checklist, setChecklist] = useState({
@@ -36,93 +47,43 @@ export default function Alertas() {
     abrigo: false,
   })
 
-  // Carrega alertas do clima (Open-Meteo) com fallback para dados mock
-  const loadAlerts = async () => {
-    setLoadingWeather(true)
-    const result = await fetchLiveWeatherAlerts(profile?.cidade || 'São Paulo')
-    setAlerts(result.alerts)
-    setIsLive(result.isLive)
-    setLoadingWeather(false)
-  }
-
-  // Simula cenários específicos para a apresentação do Pitch (Etapa 13)
-  const handleScenarioChange = (scenario) => {
-    setDemoScenario(scenario)
-    if (scenario === 'calor') {
-      const calorAlert = {
-        id: 'pitch-calor',
-        titulo: 'Onda de calor extremo (39°C) detectada',
-        nivel: 'vermelho',
-        tipo: 'Saúde',
-        horario: 'Agora até 17h',
-        descricao: 'Temperaturas extremas recordes sob influência do Super El Niño. Risco severo de hipertermia e desidratação.',
-        acoes: [
-          'Leve água fresca a pessoas idosas ou vizinhos vulneráveis',
-          'Beba água mineral a cada 30 minutos',
-          'Evite exposição direta ao sol forte no bairro',
-        ],
-        missaoTexto: 'Levar água a um vizinho ou ligar para ele',
-      }
-      setAlerts([calorAlert, ...MOCK_ALERTS.filter((a) => a.tipo !== 'Saúde')])
-      setToastMessage('🔥 Cenário de Onda de Calor (39°C) ativado para o Pitch!')
-    } else if (scenario === 'chuva') {
-      const chuvaAlert = {
-        id: 'pitch-chuva',
-        titulo: 'Chuva torrencial e enchente (45 mm nas últimas 3h)',
-        nivel: 'laranja',
-        tipo: 'Enchente',
-        horario: 'Próximas 6 horas',
-        descricao: 'Precipitação torrencial em volume crítico. Bairros em alerta para transbordamento de córregos e bolsões.',
-        acoes: [
-          'Limpar calha e grelhas da calçada urgentemente',
-          'Não transitar por vias alagadas',
-          'Acionar o plano comunitário de evacuação se necessário',
-        ],
-        missaoTexto: 'Limpar o ralo da calçada antes das 18h',
-      }
-      setAlerts([chuvaAlert, ...MOCK_ALERTS.filter((a) => a.tipo !== 'Enchente')])
-      setToastMessage('🌧 Cenário de Temporal e Enchente ativado para o Pitch!')
-    } else if (scenario === 'seca') {
-      const secaAlert = {
-        id: 'pitch-seca',
-        titulo: 'Estiagem severa prolongada (28 dias sem chuva)',
-        nivel: 'amarelo',
-        tipo: 'Seca',
-        horario: 'Período atual',
-        descricao: 'Mananciais do município em estado de atenção. Economia de água obrigatória.',
-        acoes: [
-          'Reaproveitar água do banho ou máquina para descargas e limpeza',
-          'Inspecione hidrômetros e conserte vazamentos domésticos',
-        ],
-        missaoTexto: 'Reaproveitar água da máquina ou do banho',
-      }
-      setAlerts([secaAlert, ...MOCK_ALERTS.filter((a) => a.tipo !== 'Seca')])
-      setToastMessage('☀️ Cenário de Seca prolongada ativado para o Pitch!')
-    }
-    setTimeout(() => setToastMessage(null), 3000)
-  }
-
+  // Cancelar consultas antigas ao trocar modo, cidade ou iniciar atualização.
   useEffect(() => {
-    loadAlerts()
-  }, [profile?.cidade])
+    if (mode !== 'forecast') return
+    const controller = new AbortController()
+    fetchWeatherForecast(city, { signal: controller.signal }).then(result => {
+      if (!controller.signal.aborted) setForecast({ query: city, refresh, result })
+    })
+    return () => controller.abort()
+  }, [city, mode, refresh])
+
+  const handleScenarioChange = (scenario) => {
+    setSelectedFilter('Todos')
+    setMode(scenario)
+    if (scenario === 'forecast') setRefresh(value => value + 1)
+  }
 
   const toggleChecklistItem = (key) => {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
-  const handleDoMission = (alertItem) => {
+  const handleDoMission = (item) => {
+    if (!isDemoMode || item.source !== 'simulation' || completedSimulations.includes(item.id)) return
+    setCompletedSimulations(prev => [...prev, item.id])
     addPoints(10)
-    setToastMessage(`⚡ Missão realizada! +10 pontos adicionados à sua conta por se prevenir contra: ${alertItem.titulo}!`)
+    setToastMessage('Missão demonstrativa concluída! +10 pontos fictícios.')
     setTimeout(() => setToastMessage(null), 4000)
   }
 
-  const handleNotifyNeighbors = (alertItem) => {
-    const text = `🚨 *Alerta Pulso Verde (${alertItem.nivel.toUpperCase()})*: ${alertItem.titulo}.\n${alertItem.descricao}\nCuide do seu bairro!`
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text)
-      setToastMessage('📢 Mensagem de alerta copiada! Compartilhe no WhatsApp da sua rua ou família.')
-    } else {
-      setToastMessage('📢 Alerta enviado para a rede comunitária!')
+  const handleNotifyNeighbors = async (item) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(buildAlertShareText(item))
+      setToastMessage(item.source === 'simulation'
+        ? 'Exemplo copiado com identificação de simulação.'
+        : 'Previsão indicativa copiada com identificação da fonte.')
+    } catch {
+      setToastMessage('Não foi possível copiar o conteúdo. Nada foi enviado.')
     }
     setTimeout(() => setToastMessage(null), 4000)
   }
@@ -139,93 +100,72 @@ export default function Alertas() {
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-8">
       {/* Toast flutuante de pontos e avisos */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
+        <div role="status" className="fixed top-6 right-6 z-50 bg-[#153B2D] text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500/30 animate-bounce">
           <Sparkles className="w-5 h-5 text-amber-300 shrink-0" />
           <span className="text-sm font-bold">{toastMessage}</span>
         </div>
       )}
 
-      {/* Topo da Tela com Status do Clima */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Origem da informação sempre visível, inclusive sem resultado. */}
+      <div className="space-y-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-orange-600 block">
-            CENTRAL DE DEFESA COMUNITÁRIA
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-            Alertas em tempo real
-          </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Monitoramento para {profile?.bairro || 'Vila Mariana'}, {profile?.cidade || 'São Paulo'}.
-          </p>
+          <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Previsões e cenários</h1>
+          <p className="text-xs text-gray-600 mt-1">Protótipo educacional: não emite alertas oficiais. Consulte os órgãos oficiais para decisões de emergência.</p>
         </div>
-
-        {/* Status da Fonte dos Dados e Seletor do Pitch Demo */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 p-1 rounded-2xl text-[11px] font-bold text-amber-900">
-            <span className="px-2 text-amber-700">Modo Pitch:</span>
-            <button
-              onClick={() => {
-                setDemoScenario('normal')
-                loadAlerts()
-              }}
-              className={`px-2.5 py-1 rounded-xl transition-all ${
-                demoScenario === 'normal' ? 'bg-amber-600 text-white shadow-xs' : 'hover:bg-amber-100'
-              }`}
-            >
-              Clima Real
+        <div className="flex flex-wrap items-center gap-2" aria-label="Origem dos dados">
+          {[
+            ['forecast', 'Previsão Open-Meteo'], ['examples', 'Exemplos simulados'],
+            ['calor', 'Simulação de calor'], ['chuva', 'Simulação de temporal'], ['seca', 'Simulação de seca'],
+          ].map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={mode === value}
+              onClick={() => handleScenarioChange(value)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${mode === value
+                ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'}`}>
+              {label}
             </button>
-            <button
-              onClick={() => handleScenarioChange('calor')}
-              className={`px-2.5 py-1 rounded-xl transition-all ${
-                demoScenario === 'calor' ? 'bg-red-600 text-white shadow-xs' : 'hover:bg-amber-100'
-              }`}
-            >
-              Calor (39°C)
+          ))}
+          {!isSimulation && (
+            <button type="button" onClick={() => setRefresh(value => value + 1)} title="Atualizar previsão"
+              aria-label="Atualizar previsão" disabled={loadingWeather}
+              className="p-2 bg-white border border-gray-200 rounded-xl text-gray-600 disabled:opacity-50">
+              <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
             </button>
-            <button
-              onClick={() => handleScenarioChange('chuva')}
-              className={`px-2.5 py-1 rounded-xl transition-all ${
-                demoScenario === 'chuva' ? 'bg-orange-600 text-white shadow-xs' : 'hover:bg-amber-100'
-              }`}
-            >
-              Temporal
-            </button>
-            <button
-              onClick={() => handleScenarioChange('seca')}
-              className={`px-2.5 py-1 rounded-xl transition-all ${
-                demoScenario === 'seca' ? 'bg-yellow-600 text-white shadow-xs' : 'hover:bg-amber-100'
-              }`}
-            >
-              Seca
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-200 rounded-2xl text-xs font-bold text-gray-700 shadow-sm">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                demoScenario !== 'normal'
-                  ? 'bg-purple-500 animate-ping'
-                  : isLive
-                  ? 'bg-emerald-500 animate-pulse'
-                  : 'bg-amber-400'
-              }`}
-            />
-            <span>
-              {demoScenario !== 'normal'
-                ? `Cenário Demo: ${demoScenario.toUpperCase()}`
-                : isLive
-                ? 'Open-Meteo (Ao vivo)'
-                : 'Simulação El Niño'}
-            </span>
-          </div>
-          <button
-            onClick={loadAlerts}
-            title="Atualizar clima"
-            className="p-2 bg-white border border-gray-200 rounded-2xl text-gray-500 hover:text-gray-900 shadow-sm transition-transform active:rotate-180"
-          >
-            <RefreshCw className={`w-4 h-4 ${loadingWeather ? 'animate-spin' : ''}`} />
-          </button>
+          )}
         </div>
+        {!isSimulation && (
+          <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+            event.preventDefault()
+            setCity(cityDraft.trim())
+            setSelectedFilter('Todos')
+            setRefresh(value => value + 1)
+          }}>
+            <label className="flex-1 min-w-[12rem] text-xs font-bold text-gray-700">
+              Cidade da previsão (Brasil)
+              <input value={cityDraft} onChange={event => setCityDraft(event.target.value)}
+                placeholder="Ex.: Franca, São Paulo" maxLength={120} required
+                className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-normal" />
+            </label>
+            <Button type="submit" variant="secondary" size="sm">Consultar cidade</Button>
+          </form>
+        )}
+        {isSimulation ? (
+          <div role="status" className="p-4 bg-purple-50 border border-purple-200 rounded-2xl text-xs text-purple-950 space-y-1">
+            <p className="font-bold">SIMULAÇÃO — cenário fictício</p>
+            <p>Os valores, horários e situações abaixo são ilustrativos; não representam o clima atual de nenhuma cidade.</p>
+          </div>
+        ) : (
+          <div role="status" className="p-4 bg-blue-50 border border-blue-200 rounded-2xl text-xs text-blue-950 space-y-1">
+            <p className="font-bold">Previsão indicativa · Open-Meteo</p>
+            {loadingWeather ? <p>Consultando a previsão para {city || 'a cidade informada'}…</p> : currentForecast.status === 'unavailable' ? (
+              <><p className="font-semibold">Previsão indisponível.</p><p>{unavailableMessages[currentForecast.reason]}</p>
+                <p>Nenhuma simulação é exibida como substituição da previsão.</p></>
+            ) : (
+              <><p>Localidade consultada: {currentForecast.city}</p><p>Período previsto: {currentForecast.period}</p>
+                <p>Consulta: {new Date(currentForecast.updatedAt).toLocaleString('pt-BR')}</p>
+                <p>Os indicadores seguem limiares experimentais, não classificações oficiais. Máxima e total diário consideram o primeiro dia; sequências usam os períodos indicados. A consulta é municipal, não do bairro.</p></>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Botões de Emergência (Atalhos 199, 193, 192) */}
@@ -300,7 +240,14 @@ export default function Alertas() {
             ))}
           </div>
 
-          {/* Cards dos Alertas */}
+          {/* Cards dos indicadores ou simulações, nunca misturados. */}
+          {!loadingWeather && (isSimulation || currentForecast?.status === 'available') && filteredAlerts.length === 0 && (
+            <div className="p-5 bg-white border border-gray-200 rounded-2xl text-sm text-gray-600">
+              {alerts.length === 0 && !isSimulation
+                ? 'Nenhum indicador foi gerado pelas regras experimentais. Isso não garante ausência de risco.'
+                : 'Nenhum resultado para o filtro selecionado.'}
+            </div>
+          )}
           <div className="space-y-4">
             {filteredAlerts.map((item) => {
               const riskColors = {
@@ -314,12 +261,14 @@ export default function Alertas() {
               return (
                 <div
                   key={item.id}
+                  data-source={item.source}
                   className={`bg-white rounded-3xl p-5 sm:p-6 border-2 ${currentStyle.border} shadow-sm space-y-4`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-xs font-bold text-gray-600">{item.source === 'simulation' ? 'SIMULAÇÃO' : 'PREVISÃO OPEN-METEO'}</span>
                       <Badge variant="risk" level={item.nivel}>
-                        NÍVEL {item.nivel?.toUpperCase()}
+                        {item.source === 'simulation' ? 'EXEMPLO' : 'REGRA EXPERIMENTAL'} {item.nivel?.toUpperCase()}
                       </Badge>
                       <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                         • {item.tipo}
@@ -343,7 +292,7 @@ export default function Alertas() {
                   {item.acoes && item.acoes.length > 0 && (
                     <div className={`p-4 rounded-2xl ${currentStyle.bg} border border-gray-100 space-y-2`}>
                       <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-700 block">
-                        O que fazer agora:
+                        {item.source === 'simulation' ? 'Atividades ilustrativas:' : 'Consulta e preparação:'}
                       </span>
                       <ul className="space-y-1.5 text-xs text-gray-700 font-medium">
                         {item.acoes.map((action, idx) => (
@@ -356,26 +305,15 @@ export default function Alertas() {
                     </div>
                   )}
 
-                  {/* Ações do Alerta: Fazer Missão (+10 pts) e Avisar Vizinhos */}
                   <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100">
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="brand"
-                        onClick={() => handleDoMission(item)}
-                        icon={<Sparkles className="w-3.5 h-3.5" />}
-                      >
-                        Fazer missão (+10 pts)
+                    {isDemoMode && item.source === 'simulation' && (
+                      <Button size="sm" variant="brand" onClick={() => handleDoMission(item)}
+                        disabled={completedSimulations.includes(item.id)} icon={<Sparkles className="w-3.5 h-3.5" />}>
+                        {completedSimulations.includes(item.id) ? 'Missão simulada concluída' : 'Simular missão (+10 pts)'}
                       </Button>
-                    </div>
-
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => handleNotifyNeighbors(item)}
-                      icon={<Share2 className="w-3.5 h-3.5" />}
-                    >
-                      Avisar vizinhos
+                    )}
+                    <Button size="sm" variant="secondary" onClick={() => handleNotifyNeighbors(item)} icon={<Share2 className="w-3.5 h-3.5" />}>
+                      {item.source === 'simulation' ? 'Copiar exemplo fictício' : 'Copiar previsão indicativa'}
                     </Button>
                   </div>
                 </div>

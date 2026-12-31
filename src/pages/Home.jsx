@@ -81,7 +81,7 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Alerta do Dia (Mock - leva para a aba Alertas) */}
+          {/* Acesso à consulta de previsões e simulações */}
           <Link
             to="/alertas"
             className="block bg-blue-50/70 border border-blue-200/80 rounded-3xl p-4 sm:p-5 shadow-sm hover:shadow-md hover:border-blue-300 transition-all group"
@@ -93,13 +93,13 @@ export default function Home() {
                 </div>
                 <div>
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 mb-0.5">
-                    Alerta do seu bairro
+                    Previsões e cenários
                   </div>
                   <h3 className="text-base font-bold text-gray-900 group-hover:text-blue-700 transition-colors">
-                    Chuva forte hoje à noite
+                    Consultar informações meteorológicas
                   </h3>
                   <p className="text-xs text-gray-600 mt-0.5">
-                    Evite áreas alagadas entre 19h e 23h.
+                    Veja previsões indicativas e exemplos fictícios, separados por origem.
                   </p>
                 </div>
               </div>

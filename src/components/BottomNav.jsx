@@ -2,7 +2,7 @@ import React from 'react'
 import { NavLink } from 'react-router-dom'
 import { Home, Calendar, AlertTriangle, Trophy, User } from 'lucide-react'
 
-export default function BottomNav({ alertCount = 1, activeColor = '#2E9E5B' }) {
+export default function BottomNav({ alertCount = 0, activeColor = '#2E9E5B' }) {
   const navItems = [
     {
       to: '/home',
