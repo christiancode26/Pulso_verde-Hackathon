@@ -17,7 +17,7 @@ Pulso Verde brings together monthly missions, awareness campaigns, points and co
 | Feature | Prototype implementation |
 |---|---|
 | Missions and gamification | Mission completion, points, monthly bonuses and progress; local demo persistence and self-reported completion via RPC in the experimental Supabase integration. |
-| Calendar and achievements | Twelve campaigns, badges and recognition milestones. Illustrative data is used, with October fixed as the reference month in some screens. |
+| Calendar and achievements | Twelve campaigns per annual edition, the active month in São Paulo time, badges for two completed missions and milestones for 3, 6 and 12 completed campaigns. |
 | Profile | Participant information, points and achievements. |
 | Weather alerts | City-based indicative forecasts from Open-Meteo and fictional scenarios in separate modes, with experimental rules and explicit provenance. |
 | Authentication | Credential-free demo entry and Supabase Auth (email and Google) in separate environments; experimental integration. |
@@ -34,6 +34,14 @@ Pulso Verde brings together monthly missions, awareness campaigns, points and co
 Colors and thresholds are educational hackathon rules, not official criteria. Forecast sequences of precipitation or dry days do not diagnose flooding, landslides or drought. No generated indicator does not guarantee an absence of risk. Consult official warnings.
 
 Technical API references: [Weather forecast](https://open-meteo.com/en/docs) and [Geocoding](https://open-meteo.com/en/docs/geocoding-api).
+
+## Calendar and progress
+
+- The active campaign follows São Paulo time (server time in Supabase, device clock in demo). Missed campaigns cannot be recovered and future campaigns are locked.
+- Each monthly mission awards 10 points once per edition. Completing both awards a 5-point bonus and a badge.
+- A new collection starts in January. Cumulative points remain; the calendar, completed missions and badges show the current year only. Daily streaks can cross the year boundary and expire after a full day without mission completion.
+- Milestones count 3, 6 and 12 completed campaigns within the same edition (not necessarily consecutive). The bracelet color corresponds to the month when the milestone was reached. Claiming is illustrative, requires an unlocked milestone and does not collect addresses.
+- Rankings and feeds remain fictional. In demo mode, extra simulation points do not count towards missions, badges or streaks. Completion is still self-reported.
 
 ## Technology stack
 
@@ -69,17 +77,17 @@ Open the address shown by Vite (usually `http://localhost:5173`).
 2. On the login screen, select **Entrar como Lucas Mendes (Demonstração)**.
 3. Explore the navigation, missions, calendar and other flows with fictional data.
 
-Local mode does not provide real authentication and displays no login, registration or Google forms. Only the demo marker and fictional progress are stored. This update removes legacy local registration, session, profile and mission keys; previous demo progress will reset. Supabase data is not deleted.
+Local mode does not provide real authentication and displays no login, registration or Google forms. Only the demo marker and fictional progress are stored. The demo starts at zero and stores annual progress in a new versioned local key without importing old counters that lacked a year. Previous fictional progress resets; Supabase data is not deleted.
 
 ### Supabase integration (experimental)
 
-The [`.env.example`](.env.example) file documents `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [Supabase guide](supabase/README.md) explains isolated setup: [SQL schema](supabase/schema.sql) → [integrity migration](supabase/migrations/20261231_harden_integrity.sql) → [seed data](supabase/seed.sql).
+The [`.env.example`](.env.example) file documents `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. The [Supabase guide](supabase/README.md) explains isolated setup: [SQL schema](supabase/schema.sql) → [integrity migration](supabase/migrations/20261231_harden_integrity.sql) → [annual campaign migration](supabase/migrations/20261231160000_annual_campaigns.sql) → [seed data](supabase/seed.sql).
 
 Incomplete or invalid settings block entry instead of falling back to demo mode. With Supabase configured, only a session issued by the SDK grants route access. Registration requiring confirmation does not sign in the user until they enter with their account.
 
-If exploring the integration, use only an isolated test environment with fictional data and a public client key. Never put service keys or secrets in `VITE_*` variables. The migration revokes direct client writes, restricts access to personal records to their owner using RLS, and calculates points, bonuses and streaks in the database. It does not verify physical actions. Feed, donation and claim flows remain illustrative and do not write data. The mission catalog is still single-cycle, with no annual renewal.
+If exploring the integration, use only an isolated test environment with fictional data and a public client key. Never put service keys or secrets in `VITE_*` variables. The migration revokes direct client writes, restricts access to personal records to their owner using RLS, and calculates points, bonuses and streaks in the database. It does not verify physical actions. Feed, donation and claim flows remain illustrative and do not write data. The catalog is reused every year; completion is restricted to the active month and year in the database, with unique bonuses and badges per edition.
 
-**Do not apply the migration directly to an existing database:** unreconciled progress history, accounts without profiles, duplicates and custom policies cause it to stop. Back up and review data before adopting it. Integration must be validated in a Supabase test environment before deployment with real users.
+**Do not apply the migration directly to an existing database:** the migrations stop on unreconciled history, accounts without profiles, duplicates, custom policies, and incompatible legacy dates or badges. Back up and review data before adopting it. Integration must be validated in a Supabase test environment before deployment with real users.
 
 ### Build and preview
 
@@ -89,7 +97,7 @@ npm run build
 npm run preview
 ```
 
-Node.js tests cover authentication mode separation, demo sessions, legacy-key cleanup, forecast validation weather scenarios, and progress RPC responses. The [SQL test](supabase/tests/integrity.sql) checks policies, privileges, constraints and awards in an isolated database. They do not replace integration testing against live Supabase and Open-Meteo services.
+Node.js tests cover authentication mode separation, demo sessions, legacy-key cleanup, forecast validation, weather scenarios, the annual calendar, streaks, milestones, and progress RPC responses. The [SQL tests](supabase/tests/) check RLS, privileges, constraints, monthly availability, annual history and awards in an isolated database. They do not replace integration testing against live Supabase and Open-Meteo services.
 
 Local preview is intended to check the build; it does not represent a validated public deployment.
 
@@ -104,7 +112,7 @@ src/
 ├── pages/        # Prototype screens and flows
 ├── services/     # Weather and progress integrations
 └── theme/        # Monthly colors and campaigns
-supabase/         # Schema, migration, seeds and SQL tests
+supabase/         # Schema, migrations, seeds and SQL tests
 fotos/            # Project records
 ```
 
@@ -119,7 +127,7 @@ These materials preserve the original concept; they do not imply that all requir
 - Validate authentication in a Supabase test environment (including email confirmation and OAuth), following separation of demo entry and real sessions.
 - Validate Open-Meteo requests under real network conditions and maintain the separation of forecasts and simulations.
 - Validate the integrity migration and RLS policies in an isolated Supabase project; reconcile legacy history before using it in existing databases.
-- Replace fixed calendar references with date- and user-based progress.
+- Validate the annual calendar and updated RPCs with real sessions and concurrent tests in an isolated environment; keep the ranking illustrative until it has a dedicated integration.
 - Add automated tests and validate a safe public demonstration.
 
 ## Team and contributions

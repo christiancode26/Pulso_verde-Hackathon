@@ -46,6 +46,7 @@ export default function Ranking() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-8 py-6 space-y-8">
+      <p className="text-xs text-gray-600 bg-amber-50 p-3 rounded-xl">Ranking ilustrativo. Os bairros, pontos e metas são dados fictícios, independentes do seu progresso.</p>
       {/* Topo do Ranking */}
       <div className="flex items-center justify-between">
         <div>

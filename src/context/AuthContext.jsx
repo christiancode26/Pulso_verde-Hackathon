@@ -1,63 +1,29 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase, authMode, isDemoMode, isSupabaseConfigured } from '../lib/supabase'
-import { MISSIONS, getMissionsByMonth, BONUS_POINTS_MONTH_COMPLETED } from '../data/missions'
+import { MISSIONS } from '../data/missions'
+import { campaignDate, completedMissions, earnedBadges, displayedStreak, restoreDemoProgress, concludeDemoMission, milestoneProgress } from '../data/campaignProgress'
 import { loadRemoteProgress, completeRemoteMission } from '../services/missionService'
 import {
-  DEMO_USER, DEMO_SESSION_KEY, DEMO_PROFILE_KEY, DEMO_MISSIONS_KEY,
+  DEMO_USER, DEMO_SESSION_KEY, DEMO_PROGRESS_KEY,
   clearLegacyStorage, getDemoUser, getSessionUser, readStorage, writeStorage,
 } from '../lib/authMode'
 
 const AuthContext = createContext({})
 
-const DEFAULT_PROFILE = {
-  nome: 'Lucas Mendes',
-  cidade: 'São Paulo',
-  bairro: 'Vila Mariana',
-  pontos: 380,
-  streak: 7,
-  nivel: 'Guardião da Gota',
-  nivelNumero: 4,
-  proximoNivelPontos: 500,
-  acoesFeitas: 28,
-  vizinhos: 12,
-}
-
-const EMPTY_PROFILE = {
-  nome: 'Participante', cidade: 'Não informada', bairro: 'Não informado',
-  pontos: 0, streak: 0, nivel: 'Participante', nivelNumero: 0,
-  proximoNivelPontos: 100, acoesFeitas: 0, vizinhos: 0,
-}
-
-const DEFAULT_MISSIONS = {
-  'm10-1': 'pendente', 'm10-2': 'pendente',
-  'm-banho': 'concluida', 'm-arvore': 'em_validacao',
-}
+const DEFAULT_PROFILE = { nome: 'Lucas Mendes', cidade: 'São Paulo', bairro: 'Vila Mariana', pontos: 0, streak: 0, acoesFeitas: 0 }
+const EMPTY_PROFILE = { nome: 'Participante', cidade: 'Não informada', bairro: 'Não informado', pontos: 0, streak: 0, acoesFeitas: 0 }
 
 function getStorage() {
   try { return window.localStorage } catch { return null }
 }
 
-function loadDemoProfile() {
-  const saved = readStorage(getStorage(), DEMO_PROFILE_KEY, {})
-  const profile = { ...DEFAULT_PROFILE }
-  // Apenas contadores do perfil fictício são restaurados.
-  for (const key of ['pontos', 'streak', 'acoesFeitas']) {
-    if (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0) profile[key] = saved[key]
-  }
-  return profile
-}
-
-function loadDemoMissions() {
-  const saved = readStorage(getStorage(), DEMO_MISSIONS_KEY, DEFAULT_MISSIONS)
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return DEFAULT_MISSIONS
-  return Object.fromEntries(Object.entries(saved).filter(([, status]) =>
-    ['pendente', 'em_validacao', 'concluida'].includes(status)))
-}
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getDemoUser(getStorage(), authMode))
-  const [profile, setProfile] = useState(() => isDemoMode ? loadDemoProfile() : EMPTY_PROFILE)
-  const [userMissions, setUserMissions] = useState(() => isDemoMode ? loadDemoMissions() : {})
+  const [localCycle, setLocalCycle] = useState(campaignDate)
+  const [demoState, setDemoState] = useState(() => restoreDemoProgress(
+    isDemoMode ? readStorage(getStorage(), DEMO_PROGRESS_KEY, null) : null, campaignDate()))
+  const demoRef = useRef(demoState)
+  const [remoteProgress, setRemoteProgress] = useState(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [authNotice, setAuthNotice] = useState('')
   const [dataNotice, setDataNotice] = useState('')
@@ -65,25 +31,35 @@ export function AuthProvider({ children }) {
   const activeUserId = useRef(null)
   const sessionEpoch = useRef(0)
   const inFlight = useRef(null)
-  const demoMissionsRef = useRef(userMissions)
+  const reading = useRef(null)
+
+  const demo = restoreDemoProgress(demoState, localCycle)
+  const cycle = isDemoMode ? localCycle : remoteProgress?.cycle ?? localCycle
+  const userMissions = isDemoMode ? demo.missions : remoteProgress?.missions ?? {}
+  const badges = isDemoMode ? earnedBadges(demo.missions) : remoteProgress?.badges ?? []
+  const progressReady = isDemoMode || Boolean(remoteProgress && !dataNotice)
+  const profile = isDemoMode ? {
+    ...DEFAULT_PROFILE, pontos: demo.points, streak: displayedStreak(demo.streak, demo.lastDay, cycle.date),
+    acoesFeitas: completedMissions(demo.missions),
+  } : remoteProgress ? { ...EMPTY_PROFILE, ...remoteProgress.profile, acoesFeitas: remoteProgress.actionsCompleted } : EMPTY_PROFILE
 
   useEffect(() => { clearLegacyStorage(getStorage()) }, [])
 
   useEffect(() => {
-    if (isDemoMode) {
-      writeStorage(getStorage(), DEMO_SESSION_KEY, user ? true : null)
-    }
+    if (isDemoMode) writeStorage(getStorage(), DEMO_SESSION_KEY, user ? true : null)
   }, [user])
 
   useEffect(() => {
-    if (isDemoMode) {
-      const { pontos, streak, acoesFeitas } = profile
-      writeStorage(getStorage(), DEMO_PROFILE_KEY, { pontos, streak, acoesFeitas })
-      writeStorage(getStorage(), DEMO_MISSIONS_KEY, userMissions)
-    }
-  }, [profile, userMissions])
+    if (isDemoMode) writeStorage(getStorage(), DEMO_PROGRESS_KEY, restoreDemoProgress(demoRef.current, localCycle))
+  }, [demoState, localCycle])
 
-  // Mudanças de identidade descartam os dados em memória da conta anterior.
+  const updateDemo = next => {
+    demoRef.current = next
+    setDemoState(next)
+    // Persistir o snapshot completo de uma só vez; nenhum dado vai ao backend.
+    writeStorage(getStorage(), DEMO_PROGRESS_KEY, next)
+  }
+
   const applySession = useCallback((session) => {
     const currentUser = getSessionUser(session)
     const id = currentUser?.id ?? null
@@ -91,10 +67,10 @@ export function AuthProvider({ children }) {
       activeUserId.current = id
       sessionEpoch.current += 1
       inFlight.current = null
+      reading.current = null
       setCompletingMission(null)
       setDataNotice('')
-      setProfile(EMPTY_PROFILE)
-      setUserMissions({})
+      setRemoteProgress(null)
       setLoading(Boolean(id))
     } else if (!id) {
       setLoading(false)
@@ -102,27 +78,29 @@ export function AuthProvider({ children }) {
     setUser(currentUser)
   }, [])
 
-  const fetchProfile = async (userId, isActive = () => true) => {
-    if (!userId || !isSupabaseConfigured) return
-    const epoch = sessionEpoch.current
-    const isCurrent = () => isActive() && activeUserId.current === userId && sessionEpoch.current === epoch
+  const fetchProfile = useCallback(async (userId) => {
+    if (!userId || !isSupabaseConfigured || activeUserId.current !== userId || reading.current || inFlight.current) return
+    const request = { epoch: sessionEpoch.current, userId }
+    reading.current = request
+    const isCurrent = () => reading.current === request && activeUserId.current === userId && sessionEpoch.current === request.epoch
     try {
-      const { profile: data, missions, actionsCompleted } = await loadRemoteProgress(supabase, userId)
-      if (!isCurrent()) return
-      setProfile({ ...EMPTY_PROFILE, nome: data.nome || EMPTY_PROFILE.nome,
-        cidade: data.cidade || EMPTY_PROFILE.cidade, bairro: data.bairro || EMPTY_PROFILE.bairro,
-        pontos: data.pontos, streak: data.streak, acoesFeitas: actionsCompleted })
-      setUserMissions(missions)
-      setDataNotice('')
+      const result = await loadRemoteProgress(supabase, userId)
+      if (isCurrent()) {
+        setRemoteProgress(result)
+        setDataNotice('')
+      }
     } catch {
       if (isCurrent()) setDataNotice('Não foi possível carregar o progresso. Confira a configuração do Supabase e recarregue a página.')
+    } finally {
+      if (reading.current === request) {
+        reading.current = null
+        if (activeUserId.current === userId) setLoading(false)
+      }
     }
-  }
+  }, [])
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
-    // O SDK emite INITIAL_SESSION, SIGNED_IN, SIGNED_OUT e atualizações.
-    // O callback é síncrono; consultas ao banco ficam no efeito separado.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => applySession(session)
     )
@@ -131,13 +109,31 @@ export function AuthProvider({ children }) {
 
   const userId = user?.id
   useEffect(() => {
-    if (!isSupabaseConfigured || !userId) return
-    let active = true
-    fetchProfile(userId, () => active).finally(() => {
-      if (active && activeUserId.current === userId) setLoading(false)
-    })
-    return () => { active = false }
-  }, [userId])
+    if (isSupabaseConfigured && userId) fetchProfile(userId)
+  }, [userId, fetchProfile])
+
+  // Atualiza a data ao voltar para a aba e na virada do dia de São Paulo.
+  // A data do servidor continua sendo a autoridade no modo autenticado.
+  useEffect(() => {
+    let previous = campaignDate().date
+    const tick = (force = false) => {
+      const next = campaignDate()
+      const changed = next.date !== previous
+      previous = next.date
+      if (changed || force) setLocalCycle(old => old.date === next.date ? old : next)
+      if ((changed || force) && isSupabaseConfigured && userId) fetchProfile(userId)
+    }
+    const onFocus = () => tick(true)
+    const onVisible = () => { if (document.visibilityState === 'visible') tick(true) }
+    const timer = setInterval(tick, 30000)
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [userId, fetchProfile])
 
   const enterDemo = () => {
     if (!isDemoMode) throw new Error('A demonstração não está disponível neste ambiente.')
@@ -208,54 +204,65 @@ export function AuthProvider({ children }) {
   const completeMission = async (mission) => {
     const missionId = typeof mission === 'string' ? mission : mission?.id
     const catalogMission = MISSIONS.find(item => item.id === missionId)
-    if (!catalogMission || !user) throw new Error('Missão inválida ou sessão indisponível.')
+    if (!catalogMission || !user || !progressReady || catalogMission.mes !== cycle.month) throw new Error('Campanha indisponível.')
 
     if (isSupabaseConfigured) {
-      if (activeUserId.current !== user.id) throw new Error('Sessão alterada. Entre novamente.')
-      if (inFlight.current) throw new Error('Aguarde a conclusão em andamento.')
+      if (activeUserId.current !== user.id || inFlight.current) throw new Error('Sessão alterada ou operação em andamento.')
       const request = { epoch: sessionEpoch.current, userId: user.id }
+      reading.current = null // descarta leituras iniciadas antes desta escrita
       inFlight.current = request
       setCompletingMission(missionId)
+      let refresh = false
       try {
-        const result = await completeRemoteMission(supabase, missionId)
+        const result = await completeRemoteMission(supabase, missionId, cycle)
         if (sessionEpoch.current !== request.epoch || activeUserId.current !== request.userId) {
           throw new Error('Sessão alterada. Confira seu progresso ao entrar novamente.')
         }
-        setUserMissions(result.missions)
-        setProfile(prev => ({ ...prev, pontos: result.pointsTotal, streak: result.streak, acoesFeitas: result.actionsCompleted }))
-        // Se a leitura inicial falhou, preserve o aviso de perfil até uma recarga.
+        setRemoteProgress(prev => ({
+          cycle: result.cycle, missions: result.missions, badges: result.badges, actionsCompleted: result.actionsCompleted,
+          profile: { ...prev.profile, pontos: result.pointsTotal, streak: result.streak },
+        }))
         return result
+      } catch (error) {
+        refresh = true // pode ter ocorrido virada de período ou resposta perdida
+        throw error
       } finally {
         if (inFlight.current === request) {
           inFlight.current = null
           setCompletingMission(null)
+          if (refresh || campaignDate().date !== cycle.date) fetchProfile(request.userId)
         }
       }
     }
 
     if (!isDemoMode) throw new Error('Acesso indisponível.')
-    const previous = demoMissionsRef.current
-    if (previous[missionId] === 'concluida') return { pointsWon: 0, bonusWon: false, alreadyCompleted: true }
-    const updated = { ...previous, [missionId]: 'concluida' }
-    demoMissionsRef.current = updated
-    setUserMissions(updated)
-    const monthMissions = getMissionsByMonth(catalogMission.mes)
-    const bonusWon = monthMissions.length === 2 && monthMissions.every(item => updated[item.id] === 'concluida')
-    const pointsWon = catalogMission.pontos + (bonusWon ? BONUS_POINTS_MONTH_COMPLETED : 0)
-    setProfile(prev => ({ ...prev, pontos: prev.pontos + pointsWon, streak: prev.streak + 1, acoesFeitas: prev.acoesFeitas + 1 }))
-    return { pointsWon, bonusWon, alreadyCompleted: false }
+    const current = campaignDate()
+    if (current.year !== cycle.year || current.month !== cycle.month) {
+      setLocalCycle(current)
+      throw new Error('O mês mudou. Confira a campanha vigente.')
+    }
+    const result = concludeDemoMission(restoreDemoProgress(demoRef.current, current), missionId, current)
+    setLocalCycle(current)
+    updateDemo(result.state)
+    return result
   }
 
-  // Feed e cenários não comprovam uma ação. Pontos extras existem apenas na demo.
+  // Feed e cenários concedem apenas pontos fictícios, não missões/emblemas/sequência.
   const addPoints = async (amount = 10) => {
     if (!isDemoMode || !user || ![5, 10].includes(amount)) return false
-    setProfile(prev => ({ ...prev, pontos: prev.pontos + amount, acoesFeitas: prev.acoesFeitas + 1 }))
+    const current = campaignDate()
+    const state = restoreDemoProgress(demoRef.current, current)
+    updateDemo({ ...state, points: state.points + amount })
     return true
   }
 
-  // Fluxos ilustrativos: sem dados de endereço, recibo ou valor gravados no banco.
-  const claimBracelet = async (marco) => {
-    if (![3, 6, 12].includes(marco)) throw new Error('Marco inválido.')
+  // Apenas simulação local, condicionada ao marco da edição apresentada.
+  const claimBracelet = async (marco, year) => {
+    if (!user || !progressReady || year !== cycle.year ||
+        (isDemoMode && campaignDate().year !== year) ||
+        !milestoneProgress(badges).some(item => item.target === marco && item.earned)) {
+      throw new Error('Marco indisponível nesta edição.')
+    }
     return { simulated: true, marco }
   }
 
@@ -270,6 +277,9 @@ export function AuthProvider({ children }) {
         user,
         profile,
         userMissions,
+        cycle,
+        badges,
+        progressReady,
         loading,
         isAuthenticated: isSupabaseConfigured && Boolean(user),
         hasAccess: Boolean(user),
