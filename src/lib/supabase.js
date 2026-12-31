@@ -1,29 +1,20 @@
 import { createClient } from '@supabase/supabase-js'
+import { resolveAuthMode } from './authMode'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim()
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim()
 
-export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
-  supabaseAnonKey &&
-  supabaseUrl !== 'https://exemplo.supabase.co' &&
-  supabaseAnonKey !== 'exemplo-anon-key'
-)
+export const authMode = resolveAuthMode(supabaseUrl, supabaseAnonKey)
+export const isSupabaseConfigured = authMode === 'supabase'
+export const isDemoMode = authMode === 'demo'
 
-if (!isSupabaseConfigured) {
-  console.warn(
-    '[Pulso Verde] Supabase ainda não está configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env'
-  )
-}
-
-export const supabase = createClient(
-  supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder-anon-key',
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-    },
-  }
-)
+// Não inicializar o SDK com URLs ou chaves de demonstração.
+export const supabase = isSupabaseConfigured
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
+  : null

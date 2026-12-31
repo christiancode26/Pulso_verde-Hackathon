@@ -1,12 +1,12 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
-import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { supabase, authMode, isDemoMode, isSupabaseConfigured } from '../lib/supabase'
 import { getMissionsByMonth, BONUS_POINTS_MONTH_COMPLETED } from '../data/missions'
+import {
+  DEMO_USER, DEMO_SESSION_KEY, DEMO_PROFILE_KEY, DEMO_MISSIONS_KEY,
+  clearLegacyStorage, getDemoUser, getSessionUser, readStorage, writeStorage,
+} from '../lib/authMode'
 
 const AuthContext = createContext({})
-
-const STORAGE_SESSION_KEY = 'pulso_verde_auth_user'
-const STORAGE_PROFILE_KEY = 'pulso_verde_user_profile'
-const STORAGE_MISSIONS_KEY = 'pulso_verde_user_missions'
 
 const DEFAULT_PROFILE = {
   nome: 'Lucas Mendes',
@@ -21,285 +21,187 @@ const DEFAULT_PROFILE = {
   vizinhos: 12,
 }
 
+const EMPTY_PROFILE = {
+  nome: 'Participante', cidade: 'Não informada', bairro: 'Não informado',
+  pontos: 0, streak: 0, nivel: 'Participante', nivelNumero: 0,
+  proximoNivelPontos: 100, acoesFeitas: 0, vizinhos: 0,
+}
+
+const DEFAULT_MISSIONS = {
+  'm10-1': 'pendente', 'm10-2': 'pendente',
+  'm-banho': 'concluida', 'm-arvore': 'em_validacao',
+}
+
+function getStorage() {
+  try { return window.localStorage } catch { return null }
+}
+
+function loadDemoProfile() {
+  const saved = readStorage(getStorage(), DEMO_PROFILE_KEY, {})
+  const profile = { ...DEFAULT_PROFILE }
+  // Apenas contadores do perfil fictício são restaurados.
+  for (const key of ['pontos', 'streak', 'acoesFeitas']) {
+    if (Number.isSafeInteger(saved?.[key]) && saved[key] >= 0) profile[key] = saved[key]
+  }
+  return profile
+}
+
+function loadDemoMissions() {
+  const saved = readStorage(getStorage(), DEMO_MISSIONS_KEY, DEFAULT_MISSIONS)
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return DEFAULT_MISSIONS
+  return Object.fromEntries(Object.entries(saved).filter(([, status]) =>
+    ['pendente', 'em_validacao', 'concluida'].includes(status)))
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem(STORAGE_SESSION_KEY)
-      return savedUser ? JSON.parse(savedUser) : null
-    } catch {
-      return null
-    }
-  })
-
-  const [profile, setProfile] = useState(() => {
-    try {
-      const savedProfile = localStorage.getItem(STORAGE_PROFILE_KEY)
-      return savedProfile ? JSON.parse(savedProfile) : DEFAULT_PROFILE
-    } catch {
-      return DEFAULT_PROFILE
-    }
-  })
-
-  const [loading, setLoading] = useState(true)
-
-  // Mapa de status de missões
-  const [userMissions, setUserMissions] = useState(() => {
-    try {
-      const savedMissions = localStorage.getItem(STORAGE_MISSIONS_KEY)
-      return savedMissions
-        ? JSON.parse(savedMissions)
-        : {
-            'm10-1': 'pendente',
-            'm10-2': 'pendente',
-            'm-banho': 'concluida',
-            'm-arvore': 'em_validacao',
-          }
-    } catch {
-      return {}
-    }
-  })
-
+  const [user, setUser] = useState(() => getDemoUser(getStorage(), authMode))
+  const [profile, setProfile] = useState(() => isDemoMode ? loadDemoProfile() : EMPTY_PROFILE)
+  const [userMissions, setUserMissions] = useState(() => isDemoMode ? loadDemoMissions() : {})
   const [braceletClaims, setBraceletClaims] = useState([])
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [authNotice, setAuthNotice] = useState('')
+  const activeUserId = useRef(null)
 
-  // Salvar no localStorage sempre que o perfil mudar
-  useEffect(() => {
-    if (profile) {
-      localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile))
-    }
-  }, [profile])
+  useEffect(() => { clearLegacyStorage(getStorage()) }, [])
 
-  // Salvar missões no localStorage
   useEffect(() => {
-    if (userMissions) {
-      localStorage.setItem(STORAGE_MISSIONS_KEY, JSON.stringify(userMissions))
-    }
-  }, [userMissions])
-
-  // Salvar usuário autenticado no localStorage
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(user))
-    } else {
-      localStorage.removeItem(STORAGE_SESSION_KEY)
+    if (isDemoMode) {
+      writeStorage(getStorage(), DEMO_SESSION_KEY, user ? true : null)
     }
   }, [user])
 
-  const fetchProfile = async (userId) => {
-    if (!userId || !isSupabaseConfigured) return null
+  useEffect(() => {
+    if (isDemoMode) {
+      const { pontos, streak, acoesFeitas } = profile
+      writeStorage(getStorage(), DEMO_PROFILE_KEY, { pontos, streak, acoesFeitas })
+      writeStorage(getStorage(), DEMO_MISSIONS_KEY, userMissions)
+    }
+  }, [profile, userMissions])
+
+  // Mudanças de identidade descartam os dados em memória da conta anterior.
+  const applySession = useCallback((session) => {
+    const currentUser = getSessionUser(session)
+    const id = currentUser?.id ?? null
+    if (activeUserId.current !== id) {
+      activeUserId.current = id
+      setProfile(EMPTY_PROFILE)
+      setUserMissions({})
+      setBraceletClaims([])
+      setLoading(Boolean(id))
+    } else if (!id) {
+      setLoading(false)
+    }
+    setUser(currentUser)
+  }, [])
+
+  const fetchProfile = async (userId, isActive = () => true) => {
+    if (!userId || !isSupabaseConfigured) return
+    const isCurrent = () => isActive() && activeUserId.current === userId
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single()
-
-      if (error && error.code !== 'PGRST116') {
-        console.error('Erro ao buscar perfil Supabase:', error.message)
+      const [{ data, error }, { data: missions, error: missionError }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', userId).single(),
+        supabase.from('user_missions').select('*').eq('user_id', userId),
+      ])
+      if (!isCurrent()) return
+      if (error) console.warn('Não foi possível carregar o perfil.')
+      if (missionError) console.warn('Não foi possível carregar as missões.')
+      if (data && !error) {
+        setProfile({ ...EMPTY_PROFILE, nome: data.nome || EMPTY_PROFILE.nome,
+          cidade: data.cidade || EMPTY_PROFILE.cidade, bairro: data.bairro || EMPTY_PROFILE.bairro,
+          pontos: data.pontos ?? 0, streak: data.streak ?? 0 })
       }
-
-      if (data) {
-        setProfile((prev) => ({
-          ...prev,
-          nome: data.nome || prev.nome,
-          cidade: data.cidade || prev.cidade,
-          bairro: data.bairro || prev.bairro,
-          pontos: data.pontos !== undefined ? data.pontos : prev.pontos,
-          streak: data.streak !== undefined ? data.streak : prev.streak,
-        }))
-
-        // Buscar missões do usuário no Supabase
-        const { data: mData } = await supabase
-          .from('user_missions')
-          .select('*')
-          .eq('user_id', userId)
-
-        if (mData && mData.length > 0) {
-          const map = {}
-          mData.forEach((m) => {
-            map[m.mission_id] = m.status
-          })
-          setUserMissions((prev) => ({ ...prev, ...map }))
-        }
-        return data
+      if (!missionError) {
+        setUserMissions(Object.fromEntries((missions || []).map(m => [m.mission_id, m.status])))
       }
-      return null
-    } catch (err) {
-      console.error('Exceção ao buscar perfil:', err)
-      return null
+    } catch {
+      if (isCurrent()) console.warn('Não foi possível carregar os dados da conta.')
     }
   }
 
   useEffect(() => {
-    if (isSupabaseConfigured) {
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        const currentUser = session?.user ?? null
-        if (currentUser) {
-          setUser(currentUser)
-          fetchProfile(currentUser.id)
-        }
-        setLoading(false)
-      })
+    if (!isSupabaseConfigured) return
+    // O SDK emite INITIAL_SESSION, SIGNED_IN, SIGNED_OUT e atualizações.
+    // O callback é síncrono; consultas ao banco ficam no efeito separado.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => applySession(session)
+    )
+    return () => subscription.unsubscribe()
+  }, [applySession])
 
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(
-        async (event, session) => {
-          const currentUser = session?.user ?? null
-          if (currentUser) {
-            setUser(currentUser)
-            await fetchProfile(currentUser.id)
-          }
-          setLoading(false)
-        }
-      )
-
-      return () => {
-        subscription.unsubscribe()
-      }
-    } else {
-      // Modo local / demo
-      setLoading(false)
-    }
-  }, [])
-
-  // Login por e-mail e senha (compatível com Supabase e modo Local/Demo)
-  const signInWithPassword = async (email, password) => {
-    if (!email || !password) {
-      throw new Error('Informe seu e-mail e senha para entrar.')
-    }
-
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) throw error
-        if (data?.user) {
-          setUser(data.user)
-          await fetchProfile(data.user.id)
-        }
-        return data
-      } catch (err) {
-        console.warn('Falha no Supabase, tentando autenticação local:', err.message)
-        throw err
-      }
-    }
-
-    // Autenticação local imediata (sem necessidade de backend externo)
-    const localUsers = JSON.parse(localStorage.getItem('pulso_verde_registered_users') || '[]')
-    const foundUser = localUsers.find((u) => u.email.toLowerCase() === email.toLowerCase())
-
-    if (foundUser && foundUser.password !== password) {
-      throw new Error('Senha incorreta para este e-mail.')
-    }
-
-    const loggedUser = {
-      id: foundUser?.id || 'demo-user-' + Date.now(),
-      email: email,
-      created_at: foundUser?.created_at || new Date().toISOString(),
-    }
-
-    setUser(loggedUser)
-    setProfile((prev) => ({
-      ...prev,
-      nome: foundUser?.nome || email.split('@')[0],
-      cidade: foundUser?.cidade || prev.cidade,
-      bairro: foundUser?.bairro || prev.bairro,
-    }))
-
-    return { user: loggedUser }
-  }
-
-  // Cadastro por e-mail (compatível com Supabase e modo Local)
-  const signUp = async ({ email, password, nome, cidade, bairro, consentimento_lgpd }) => {
-    if (!email || !password || !nome) {
-      throw new Error('Preencha todos os campos obrigatórios.')
-    }
-
-    if (isSupabaseConfigured) {
-      try {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { nome, cidade, bairro, consentimento_lgpd } },
-        })
-        if (error) throw error
-        if (data?.user) {
-          setUser(data.user)
-          await supabase.from('profiles').upsert({
-            id: data.user.id,
-            nome,
-            cidade,
-            bairro,
-            consentimento_lgpd: Boolean(consentimento_lgpd),
-            pontos: 380,
-            streak: 7,
-          })
-          await fetchProfile(data.user.id)
-        }
-        return data
-      } catch (err) {
-        console.warn('Erro no Supabase, gravando cadastro localmente:', err.message)
-      }
-    }
-
-    // Cadastro em armazenamento local
-    const newUser = {
-      id: 'usr-' + Date.now(),
-      email,
-      password,
-      nome,
-      cidade,
-      bairro,
-      consentimento_lgpd,
-      created_at: new Date().toISOString(),
-    }
-
-    const existingUsers = JSON.parse(localStorage.getItem('pulso_verde_registered_users') || '[]')
-    const updatedUsers = [...existingUsers.filter((u) => u.email !== email), newUser]
-    localStorage.setItem('pulso_verde_registered_users', JSON.stringify(updatedUsers))
-
-    const authUser = { id: newUser.id, email: newUser.email }
-    setUser(authUser)
-    setProfile({
-      ...DEFAULT_PROFILE,
-      nome,
-      cidade,
-      bairro,
+  const userId = user?.id
+  useEffect(() => {
+    if (!isSupabaseConfigured || !userId) return
+    let active = true
+    fetchProfile(userId, () => active).finally(() => {
+      if (active && activeUserId.current === userId) setLoading(false)
     })
+    return () => { active = false }
+  }, [userId])
 
-    return { user: authUser }
+  const enterDemo = () => {
+    if (!isDemoMode) throw new Error('A demonstração não está disponível neste ambiente.')
+    setUser(DEMO_USER)
   }
 
-  // Login com Google
+  const requireSupabase = () => {
+    if (!isSupabaseConfigured) throw new Error('Autenticação indisponível neste ambiente.')
+  }
+
+  const signInWithPassword = async (email, password) => {
+    requireSupabase()
+    setAuthNotice('')
+    if (!email || !password) throw new Error('Informe seu e-mail e senha para entrar.')
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) throw error
+    if (!getSessionUser(data?.session)) throw new Error('Não foi possível iniciar uma sessão.')
+    applySession(data.session)
+    return data
+  }
+
+  const signUp = async ({ email, password, nome, cidade, bairro, consentimento_lgpd }) => {
+    requireSupabase()
+    setAuthNotice('')
+    if (!email || !password || !nome || !cidade || !bairro || !consentimento_lgpd) {
+      throw new Error('Preencha todos os campos obrigatórios e aceite o consentimento.')
+    }
+    const { data, error } = await supabase.auth.signUp({
+      email, password,
+      options: { data: { nome, cidade, bairro, consentimento_lgpd } },
+    })
+    if (error) throw error
+    // O cadastro pode exigir confirmação. O trigger do esquema cria o perfil.
+    // Somente uma sessão retornada pelo SDK libera o acesso.
+    if (getSessionUser(data?.session)) applySession(data.session)
+    return data
+  }
+
   const signInWithGoogle = async () => {
-    if (isSupabaseConfigured) {
-      return supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: `${window.location.origin}/home` },
-      })
-    }
-
-    // Simulação do Google em modo offline
-    const demoGoogleUser = {
-      id: 'google-demo-user',
-      email: 'usuario.google@pulsoverde.org',
-    }
-    setUser(demoGoogleUser)
-    setProfile((prev) => ({
-      ...prev,
-      nome: 'Comunidade Google',
-    }))
-    return { user: demoGoogleUser }
+    requireSupabase()
+    setAuthNotice('')
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google', options: { redirectTo: `${window.location.origin}/home` },
+    })
+    if (error) throw error
+    return data
   }
 
-  // Logout
   const signOut = async () => {
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.auth.signOut()
-      } catch (e) {
-        console.warn(e)
-      }
+    if (isDemoMode) {
+      setUser(null)
+      writeStorage(getStorage(), DEMO_SESSION_KEY, null)
+      setBraceletClaims([])
+      return
     }
-    setUser(null)
-    localStorage.removeItem(STORAGE_SESSION_KEY)
+    requireSupabase()
+    setAuthNotice('')
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (error) {
+      // O SDK pode limpar a sessão local mesmo se a revogação remota falhar.
+      // Não recriar a sessão; informar a falha ao usuário na tela de entrada.
+      setAuthNotice('Não foi possível confirmar a saída no servidor. A sessão local é gerenciada pelo Supabase.')
+      throw error
+    }
+    applySession(null)
   }
 
   // Concluir uma missão
@@ -421,7 +323,11 @@ export function AuthProvider({ children }) {
         profile,
         userMissions,
         loading,
-        isAuthenticated: Boolean(user),
+        isAuthenticated: isSupabaseConfigured && Boolean(user),
+        hasAccess: Boolean(user),
+        isDemoMode,
+        authNotice,
+        enterDemo,
         completeMission,
         addPoints,
         claimBracelet,

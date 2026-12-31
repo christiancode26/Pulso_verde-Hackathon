@@ -15,9 +15,9 @@ import Resgate from './pages/Resgate'
 import Doe from './pages/Doe'
 import Alertas from './pages/Alertas'
 
-// Guard de Autenticação para proteger as rotas
+// Guard de acesso: sessão real ou entrada explícita em demonstração
 function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth()
+  const { hasAccess, loading } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -31,7 +31,7 @@ function ProtectedRoute({ children }) {
     )
   }
 
-  if (!user) {
+  if (!hasAccess) {
     return <Navigate to="/login" state={{ from: location }} replace />
   }
 
@@ -40,11 +40,11 @@ function ProtectedRoute({ children }) {
 
 // Redireciona o usuário para /home caso já esteja logado
 function PublicOnlyRoute({ children }) {
-  const { user, loading } = useAuth()
+  const { hasAccess, loading } = useAuth()
 
   if (loading) return null
 
-  if (user) {
+  if (hasAccess) {
     return <Navigate to="/home" replace />
   }
 
